@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KNOCK — Art inspiration</title>
+<style>
+  :root {
+    --bg: #0b0b0d;
+    --panel: #141418;
+    --line: #2a2a31;
+    --ink: #e9e4d8;
+    --quiet: #9a958a;
+    --torch: #fff1cf;
+    --accent: #c9a14a;
+    --blood: #7a1f1f;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 16px/1.55 "Segoe UI", system-ui, -apple-system, sans-serif;
+  }
+  body::after { /* film grain */
+    content: "";
+    position: fixed; inset: 0;
+    pointer-events: none;
+    opacity: .07;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  }
+  main { max-width: 1040px; margin: 0 auto; padding: 56px 24px 96px; }
+  h1 { font-size: 56px; letter-spacing: .18em; margin: 0; font-weight: 800; }
+  h2 { font-size: 24px; margin: 72px 0 8px; letter-spacing: .04em; }
+  h3 { font-size: 17px; margin: 0 0 6px; }
+  p { margin: 0 0 12px; }
+  .sub { color: var(--quiet); margin-top: 6px; font-size: 18px; }
+  .lead { font-size: 20px; max-width: 760px; margin-top: 28px; }
+  .lead b { color: var(--torch); }
+  .muted { color: var(--quiet); }
+  .grid { display: grid; gap: 16px; }
+  .g2 { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+  .g3 { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 18px 20px;
+  }
+  .card .tag {
+    display: inline-block; font-size: 12px; letter-spacing: .08em; text-transform: uppercase;
+    color: var(--accent); margin-bottom: 6px;
+  }
+  ul { margin: 6px 0 0; padding-left: 20px; }
+  li { margin: 3px 0; }
+  table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--quiet); font-weight: 600; font-size: 13px; letter-spacing: .05em; text-transform: uppercase; }
+
+  /* ---------- demo scene ---------- */
+  .demo { margin-top: 20px; }
+  .stage {
+    position: relative; border-radius: 10px; overflow: hidden;
+    border: 1px solid var(--line); background: #050506; aspect-ratio: 16 / 9;
+  }
+  .stage svg { width: 100%; height: 100%; display: block; }
+  .stage.psx svg { filter: url(#psx); animation: jitter .18s steps(2) infinite; image-rendering: pixelated; }
+  .stage.psx::after {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: repeating-linear-gradient(0deg, rgba(0,0,0,.25) 0 2px, transparent 2px 4px);
+  }
+  @keyframes jitter {
+    0% { transform: translate(0, 0) skewX(0deg); }
+    50% { transform: translate(1.5px, -1px) skewX(.4deg); }
+    100% { transform: translate(-1px, 1px) skewX(-.3deg); }
+  }
+  .controls { display: flex; gap: 12px; align-items: center; margin-top: 12px; flex-wrap: wrap; }
+  button {
+    background: var(--panel); color: var(--ink); border: 1px solid var(--line);
+    border-radius: 8px; padding: 10px 16px; font: inherit; cursor: pointer;
+  }
+  button.on { border-color: var(--accent); color: var(--torch); }
+
+  /* ---------- palettes ---------- */
+  .house { margin-top: 16px; }
+  .swatches { display: grid; grid-template-columns: repeat(5, 1fr); border-radius: 8px; overflow: hidden; margin: 12px 0 10px; }
+  .sw { height: 92px; display: flex; align-items: flex-end; padding: 8px; font-size: 12px; font-family: Consolas, monospace; }
+  .sw span { background: rgba(0,0,0,.55); color: #fff; padding: 2px 6px; border-radius: 4px; }
+
+  /* ---------- do / don't ---------- */
+  .do h3 { color: #9fc38a; }
+  .dont h3 { color: #d97a6c; }
+
+  footer { margin-top: 96px; color: var(--quiet); font-size: 14px; border-top: 1px solid var(--line); padding-top: 20px; }
+
+  .refgroup { margin-top: 28px; }
+  .refgroup > h3 { font-size: 19px; color: var(--torch); margin-bottom: 4px; }
+  .refgroup > p { color: var(--quiet); margin-bottom: 12px; }
+  .ref h4 { margin: 0; font-size: 16px; }
+  .ref .meta { color: var(--quiet); font-size: 13px; margin: 2px 0 8px; }
+  .ref .study { margin-bottom: 6px; }
+  .ref .look { color: var(--quiet); font-size: 14px; }
+  .ref .links { margin-top: 10px; font-size: 13px; }
+  .ref a { color: var(--accent); text-decoration: none; margin-right: 12px; }
+  .ref a:hover { text-decoration: underline; }
+  .ref.warn { border-color: var(--blood); }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 14px; }
+  .chips a { border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; font-size: 13px; color: var(--ink); text-decoration: none; background: var(--panel); }
+  .chips a:hover { border-color: var(--accent); }
+  #refq { width: 100%; background: var(--panel); border: 1px solid var(--line); color: var(--ink); border-radius: 8px; padding: 10px 14px; font: inherit; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <filter id="psx" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="turbulence" baseFrequency="0.012 0.06" numOctaves="1" seed="3" result="warp"/>
+      <feDisplacementMap in="SourceGraphic" in2="warp" scale="9" xChannelSelector="R" yChannelSelector="G" result="wobble"/>
+      <feComponentTransfer in="wobble">
+        <feFuncR type="discrete" tableValues="0 .2 .4 .6 .8 1"/>
+        <feFuncG type="discrete" tableValues="0 .2 .4 .6 .8 1"/>
+        <feFuncB type="discrete" tableValues="0 .25 .5 .75 1"/>
+      </feComponentTransfer>
+    </filter>
+  </defs>
+</svg>
+
+<main>
+  <h1>KNOCK</h1>
+  <div class="sub">Art inspiration &amp; direction · working draft · 22 Dec 2026</div>
+
+  <p class="lead"><b>PS2-era detail, early-Source light, and it slips into PSX when the house lies to you.</b>
+  The base look is chunky, readable and lit like Half-Life and Black Mesa. The PSX look is a signal: when the
+  picture starts to wobble and band, the player knows they can't trust what they see.</p>
+
+  <!-- ================================================================ -->
+  <h2>1 · Two modes, one game</h2>
+  <p class="muted">Toggle to see the shift. This is a rough CSS sketch, not the in-engine look.</p>
+
+  <div class="demo">
+    <div class="stage" id="stage">
+      <svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
+        <defs>
+          <radialGradient id="torch" cx="50%" cy="55%" r="45%">
+            <stop offset="0" stop-color="#fff1cf" stop-opacity=".55"/>
+            <stop offset=".45" stop-color="#ffdca0" stop-opacity=".16"/>
+            <stop offset="1" stop-color="#000" stop-opacity="0"/>
+          </radialGradient>
+          <linearGradient id="wall" x1="0" x2="0" y1="0" y2="1">
+            <stop offset="0" stop-color="#2a1d1a"/><stop offset="1" stop-color="#160f0d"/>
+          </linearGradient>
+          <linearGradient id="floor" x1="0" x2="0" y1="0" y2="1">
+            <stop offset="0" stop-color="#1a1210"/><stop offset="1" stop-color="#3a2a22"/>
+          </linearGradient>
+          <linearGradient id="oak" x1="0" x2="1">
+            <stop offset="0" stop-color="#3b2416"/><stop offset=".5" stop-color="#5a3721"/><stop offset="1" stop-color="#34200f"/>
+          </linearGradient>
+        </defs>
+        <!-- corridor -->
+        <rect width="1600" height="900" fill="#050404"/>
+        <polygon points="0,0 560,250 560,650 0,900" fill="url(#wall)"/>
+        <polygon points="1600,0 1040,250 1040,650 1600,900" fill="url(#wall)"/>
+        <polygon points="0,0 1600,0 1040,250 560,250" fill="#0c0807"/>
+        <polygon points="0,900 560,650 1040,650 1600,900" fill="url(#floor)"/>
+        <!-- wainscot lines -->
+        <polyline points="0,620 560,500" stroke="#4a3426" stroke-width="6" fill="none"/>
+        <polyline points="1600,620 1040,500" stroke="#4a3426" stroke-width="6" fill="none"/>
+        <!-- picture frame, tilted -->
+        <g transform="rotate(-6 230 330)">
+          <rect x="150" y="250" width="160" height="190" fill="#1c1410" stroke="#a8843a" stroke-width="10"/>
+          <ellipse cx="230" cy="330" rx="34" ry="44" fill="#3a2a22"/>
+        </g>
+        <!-- end wall -->
+        <rect x="560" y="250" width="480" height="400" fill="#1e1512"/>
+        <!-- the door -->
+        <rect x="700" y="300" width="200" height="350" fill="#0f0a08"/>
+        <rect x="712" y="310" width="176" height="340" fill="url(#oak)"/>
+        <rect x="730" y="330" width="140" height="120" fill="none" stroke="#2a180c" stroke-width="6"/>
+        <rect x="730" y="470" width="140" height="160" fill="none" stroke="#2a180c" stroke-width="6"/>
+        <circle cx="866" cy="485" r="9" fill="#c9a14a"/>
+        <rect x="862" y="498" width="8" height="14" fill="#1a1008"/>
+        <!-- light under the door -->
+        <rect x="712" y="644" width="176" height="6" fill="#ffd27a" opacity=".55"/>
+        <!-- chalk mark -->
+        <path d="M760 360 l40 40 M800 360 l-40 40" stroke="#d9d4c7" stroke-width="5" opacity=".75"/>
+        <!-- torch cone -->
+        <rect width="1600" height="900" fill="url(#torch)"/>
+      </svg>
+    </div>
+    <div class="controls">
+      <button id="base" class="on">Base look</button>
+      <button id="psxBtn">The house is lying (PSX)</button>
+      <span class="muted">PSX mode adds vertex wobble, colour banding, scanlines and jitter.</span>
+    </div>
+  </div>
+
+  <div class="grid g2" style="margin-top:20px">
+    <div class="card">
+      <div class="tag">Base look · most of the game</div>
+      <h3>PS2 detail, Source light</h3>
+      <ul>
+        <li>Props 300–3,000 triangles, characters up to about 8,000. Chunky bevels and clear silhouettes.</li>
+        <li>Textures 256–512 px, photo-sourced then painted over, with bilinear filtering and mipmaps.</li>
+        <li>Baked lightmaps plus one real dynamic torch per player with shadows.</li>
+        <li>No ambient fill: dark is truly dark. Fog does the depth.</li>
+        <li>Native resolution, a light grain, gradients dithered rather than smooth.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <div class="tag">PSX break · déjà vu &amp; room rot stage 3</div>
+      <h3>When the image goes wrong, so does the house</h3>
+      <ul>
+        <li>Vertices snap to a low-precision grid and wobble.</li>
+        <li>Affine texture warping on floors and walls.</li>
+        <li>Colour drops to 15-bit with visible banding; point filtering.</li>
+        <li>Render resolution drops to around 320×240 and is scaled up hard.</li>
+        <li>Comes in over 1–2 s, never as a hard cut. Players should start doubting before they notice.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ================================================================ -->
+  <h2>2 · House palettes</h2>
+  <p class="muted">Each house owns one palette. Two shared colours sit under all of them: true dark <code>#07070A</code> and torchlight <code>#FFF1CF</code>.</p>
+
+  <div class="house card">
+    <h3>Mansion — oxblood &amp; brass</h3>
+    <div class="swatches">
+      <div class="sw" style="background:#5A1A1A"><span>#5A1A1A</span></div>
+      <div class="sw" style="background:#A8843A"><span>#A8843A</span></div>
+      <div class="sw" style="background:#3B2A1E"><span>#3B2A1E</span></div>
+      <div class="sw" style="background:#4F5B43"><span>#4F5B43</span></div>
+      <div class="sw" style="background:#E8C98A"><span>#E8C98A</span></div>
+    </div>
+    <p class="muted">Damask wallpaper, walnut panelling, gas lamps gone cold. Wealth gone stale. Tutorial house, so it's the warmest.</p>
+  </div>
+
+  <div class="house card">
+    <h3>Nunnery — chalk &amp; candle</h3>
+    <div class="swatches">
+      <div class="sw" style="background:#D9D4C7"><span>#D9D4C7</span></div>
+      <div class="sw" style="background:#F0C674"><span>#F0C674</span></div>
+      <div class="sw" style="background:#4A4D52"><span>#4A4D52</span></div>
+      <div class="sw" style="background:#1C1B1D"><span>#1C1B1D</span></div>
+      <div class="sw" style="background:#7A3B3F"><span>#7A3B3F</span></div>
+    </div>
+    <p class="muted">Limewashed stone, black habits, dried roses, candle clusters. Silence made visible. High contrast, almost monochrome.</p>
+  </div>
+
+  <div class="house card">
+    <h3>Hospital — sodium &amp; tile</h3>
+    <div class="swatches">
+      <div class="sw" style="background:#D9A531"><span>#D9A531</span></div>
+      <div class="sw" style="background:#8FA58A"><span>#8FA58A</span></div>
+      <div class="sw" style="background:#4D7C78"><span>#4D7C78</span></div>
+      <div class="sw" style="background:#7B4A2E"><span>#7B4A2E</span></div>
+      <div class="sw" style="background:#E6EFE2"><span>#E6EFE2</span></div>
+    </div>
+    <p class="muted">Sodium light through windows, green wall tiles, rust stains, flickering fluorescent tubes. The power cycling is a palette swap.</p>
+  </div>
+
+  <div class="house card">
+    <h3>School — faded primaries</h3>
+    <div class="swatches">
+      <div class="sw" style="background:#A5473D"><span>#A5473D</span></div>
+      <div class="sw" style="background:#3F5E7D"><span>#3F5E7D</span></div>
+      <div class="sw" style="background:#C9A43C"><span>#C9A43C</span></div>
+      <div class="sw" style="background:#2F3B33"><span>#2F3B33</span></div>
+      <div class="sw" style="background:#B7AB8E"><span>#B7AB8E</span></div>
+    </div>
+    <p class="muted">Lockers, linoleum, chalkboards, kids' paintings sun-bleached on the walls. Colours that used to be cheerful.</p>
+  </div>
+
+  <!-- ================================================================ -->
+  <h2>3 · Doors are the hero asset</h2>
+  <p>Players stare at doors more than anything else in the game. Doors get more detail than anything around them, more animation, and their own sound set.</p>
+
+  <table>
+    <tr><th>House</th><th>Door</th><th>Knock sounds like</th><th>Detail to sell it</th></tr>
+    <tr><td>Mansion</td><td>Six-panel oak, brass knob, keyhole plate</td><td>Deep, solid thud</td><td>Scuffs at hand height, a tarnish ring round the knob</td></tr>
+    <tr><td>Nunnery</td><td>Plank door, iron straps, ring pull</td><td>Dull, with iron rattle</td><td>Wax drips on the frame, scratched crosses</td></tr>
+    <tr><td>Hospital</td><td>Steel-clad, push plate, wired-glass window</td><td>Hollow metal clang</td><td>Ward numbers stencilled, glass you can almost see through</td></tr>
+    <tr><td>School</td><td>Hollow-core, painted, a small window</td><td>Light, papery knock</td><td>Room numbers, taped drawings, a missing-child poster</td></tr>
+  </table>
+
+  <div class="grid g3" style="margin-top:16px">
+    <div class="card"><h3>Weight</h3><p class="muted">Doors swing with inertia and settle. A slam bounces once. Every handle turns before the latch gives.</p></div>
+    <div class="card"><h3>Light under the door</h3><p class="muted">A thin strip of light or shadow under a shut door hints at what's linked behind it. It changes when the door re-rolls.</p></div>
+    <div class="card"><h3>Chalk</h3><p class="muted">Chalk marks are drawn on the door in world space, rough and hand-made. The house's fake marks are just slightly too neat.</p></div>
+  </div>
+
+  <!-- ================================================================ -->
+  <h2>4 · Threats: one thing wrong</h2>
+  <p>Threats are built to the same detail as the world, so they belong in it. Each has one thing that's wrong. No gore needed.</p>
+  <div class="grid g3" style="margin-top:12px">
+    <div class="card"><div class="tag">The Caller</div><p>A tall figure whose arm is too long for knocking. Its knuckles are worn down to wood.</p></div>
+    <div class="card"><div class="tag">Hush</div><p>No eyes, no texture on its face, just a smooth patch. Its head turns faster than its body.</p></div>
+    <div class="card"><div class="tag">The Furnishing</div><p>A chair, a wardrobe or a coat, with one extra joint that shouldn't bend.</p></div>
+    <div class="card"><div class="tag">The Lodger</div><p>A person sitting where you just were, facing away. Always slightly low-poly, as if the house rushed it.</p></div>
+    <div class="card"><div class="tag">The Doorman</div><p>Hunched in a doorway, a ring of keys on its belt that don't fit anything.</p></div>
+    <div class="card"><div class="tag">The Draught</div><p>Only visible in darkness, as a shape where the dust moves wrong. Torchlight erases it.</p></div>
+  </div>
+
+  <!-- ================================================================ -->
+  <h2>5 · Reference games</h2>
+  <p class="muted">Real games, grouped by what to study in each. Take the lesson, not the look. Each has a link to look it up and a link to watch footage.</p>
+  <div id="refs"></div>
+
+  <!-- ================================================================ -->
+  <h2>6 · Sound is half the art</h2>
+  <div class="grid g3" style="margin-top:12px">
+    <div class="card"><h3>Knocks by material</h3><p class="muted">Oak, iron, steel, glass and hollow-core each sound distinct, so a player can tell a door's type with their eyes shut.</p></div>
+    <div class="card"><h3>Muffled voices</h3><p class="muted">Prox chat through a shut door is low-passed and quiet. Listening at the door opens it up a little.</p></div>
+    <div class="card"><h3>Room tone</h3><p class="muted">Each house has a bed of sound: the mansion ticks, the nunnery drips, the hospital hums, the school creaks.</p></div>
+  </div>
+
+  <!-- ================================================================ -->
+  <h2>7 · Do and don't</h2>
+  <div class="grid g2" style="margin-top:12px">
+    <div class="card do">
+      <h3>Do</h3>
+      <ul>
+        <li>Let darkness be truly black.</li>
+        <li>Make doors the most detailed thing on screen.</li>
+        <li>Keep each house to its palette.</li>
+        <li>Use PSX break only as a signal.</li>
+        <li>Put one wrong detail on each threat.</li>
+      </ul>
+    </div>
+    <div class="card dont">
+      <h3>Don't</h3>
+      <ul>
+        <li>Full PSX all the time. It wears thin and hides the doors.</li>
+        <li>Photorealism. Too expensive, and it leaves nothing for the imagination.</li>
+        <li>Heavy bloom, chromatic aberration, lens dirt.</li>
+        <li>Gore as the main scare.</li>
+        <li>UI on screen: no minimap, no meters.</li>
+      </ul>
+    </div>
+  </div>
+
+  <footer>KNOCK · art direction draft. The full design lives in KNOCK-master.md.</footer>
+</main>
+
+<script>
+const REFS = [
+ { group: "Source-era light: the base look", id: "source", note: "Chunky geometry, lightmaps doing the mood, a torch doing the fear. This is the look kamajī asked for.", items: [
+  ["Half-Life", "1998 · Valve", "How few polygons and good lightmaps can sell a real place.", "The Unforeseen Consequences chapter: dark labs, emergency lighting.", "Half-Life 1998 Unforeseen Consequences"],
+  ["Half-Life 2", "2004 · Valve", "Horror inside the Source engine, with physics props and painterly textures.", "The Ravenholm chapter: the darkest Source-era level Valve made.", "Half-Life 2 Ravenholm"],
+  ["Black Mesa", "2020 · Crowbar Collective", "The closest single reference for our base look: Half-Life at modern resolution and lighting.", "Dark office and lab corridors in the early chapters.", "Black Mesa"],
+  ["Vampire: The Masquerade – Bloodlines", "2004 · Troika Games", "A famous haunted-house level built in the Source engine.", "The Ocean House hotel quest: doors slamming, things moving, a whole house against you.", "Bloodlines Ocean House hotel"],
+  ["Nightmare House 2", "2010 · Half-Life 2 mod", "A free Source mod set in an asylum. Proof the engine look works for hospital horror.", "Hospital wards and corridors lit by a single torch.", "Nightmare House 2"],
+  ["Afraid of Monsters", "2005 · Andreas Rönnberg (Half-Life mod)", "Horror on the original Half-Life engine, before Cry of Fear.", "Dark streets and interiors on very low detail.", "Afraid of Monsters Directors Cut"],
+  ["Cry of Fear", "2013 · Team Psykskallen", "A full horror game on the Half-Life engine. An old look can still terrify.", "Grimy apartments and streets; the pacing between scares.", "Cry of Fear"],
+  ["F.E.A.R.", "2005 · Monolith Productions", "Dynamic shadows and flickering light in ordinary offices.", "How light sources sell a plain space; the ghost appearances.", "F.E.A.R. 2005"],
+  ["Doom 3", "2004 · id Software", "Darkness as the main design tool, with a torch to manage.", "How tight real darkness feels; per-pixel shadows.", "Doom 3"],
+  ["Condemned: Criminal Origins", "2005 · Monolith Productions", "Derelict, believable interiors lit only by your torch.", "Rot and grime on everyday spaces.", "Condemned Criminal Origins"],
+  ["Penumbra: Overture", "2007 · Frictional Games", "Physics doors and drawers you open with the mouse, before Amnesia.", "Door handling and hiding in the dark.", "Penumbra Overture"],
+  ["Thief: The Dark Project", "1998 · Looking Glass Studios", "Light and shadow as gameplay on old hardware.", "The light gem, and how dark rooms are built to hide in.", "Thief The Dark Project"]
+ ]},
+ { group: "Mansions", id: "mansion", note: "For the first house: oxblood, brass, panelled rooms, a house with a family history.", items: [
+  ["Resident Evil (REmake)", "2002 · Capcom", "The best-known horror mansion, remade in rich detail.", "The Spencer Mansion: the main hall, dining room and how its corridors loop back.", "Resident Evil REmake Spencer Mansion"],
+  ["Resident Evil 7: Biohazard", "2017 · Capcom", "A rotting family house in first person.", "The Baker main house: clutter, grime and locked doors.", "Resident Evil 7 Baker house"],
+  ["Fatal Frame / Project Zero", "2001 · Tecmo", "A Japanese mansion, film grain, ghosts that look almost human.", "The Himuro Mansion: sliding doors and narrow corridors.", "Fatal Frame Himuro Mansion"],
+  ["Clock Tower", "1995 · Human Entertainment", "Being hunted through a mansion with nowhere safe.", "The Barrows Mansion and the Scissorman.", "Clock Tower 1995 Barrows Mansion"],
+  ["Sweet Home", "1989 · Capcom", "A party of five lost in a haunted mansion, with permadeath. The game that led to Resident Evil.", "Splitting the party up to cover the house.", "Sweet Home 1989 Capcom"],
+  ["Alone in the Dark", "1992 · Infogrames", "The first 3D haunted-house game.", "Derceto mansion: low-poly but full of mood.", "Alone in the Dark 1992 Derceto"],
+  ["Amnesia: The Dark Descent", "2010 · Frictional Games", "A castle explored in darkness, with lantern oil as the resource.", "Brennenburg Castle; physical doors you drag open.", "Amnesia The Dark Descent"],
+  ["Song of Horror", "2019 · Protocol Games", "You can listen at a door before opening it, and hold doors shut against the Presence.", "The Husher mansion episode and its door mechanics.", "Song of Horror"],
+  ["Maid of Sker", "2020 · Wales Interactive", "A hotel hunted by blind enemies that track sound. Our Hush.", "The Quiet Ones and holding your breath.", "Maid of Sker"],
+  ["Visage", "2020 · SadSquare Studio", "A modern haunted house with lighting that does all the work.", "How an ordinary house becomes threatening as lights fail.", "Visage game"],
+  ["MADiSON", "2022 · Bloodious Games", "A haunted house explored with an instant camera.", "Rooms that change between flashes.", "MADiSON game"],
+  ["What Remains of Edith Finch", "2017 · Giant Sparrow", "A family house where the bedrooms were sealed and fitted with peepholes.", "The sealed bedroom doors: our keyhole verb.", "What Remains of Edith Finch"],
+  ["Gone Home", "2013 · The Fullbright Company", "A house at night that tells its story through objects.", "Environmental storytelling for our lore pages.", "Gone Home"],
+  ["Luigi's Mansion", "2001 · Nintendo", "A mansion where every room has its own ghost and rule.", "Room-by-room design and the mansion's layout.", "Luigi's Mansion 2001"]
+ ]},
+ { group: "Convents, churches and the religious", id: "nunnery", note: "For the nunnery: limewash, candles, bells, silence.", items: [
+  ["Nun Massacre", "2018 · Puppet Combo", "PSX-style horror in a convent.", "Our nunnery reference, and how far to push the PSX filter.", "Nun Massacre Puppet Combo"],
+  ["Faith: The Unholy Trinity", "2022 · Airdorf", "Religious horror in a deliberately low-fi style.", "How much dread a crude look can carry.", "Faith The Unholy Trinity"],
+  ["Silent Hill 3", "2003 · Konami (Team Silent)", "A cult's church and its imagery.", "The church near the end of the game, and the Otherworld shifts.", "Silent Hill 3 church"],
+  ["Blasphemous", "2019 · The Game Kitchen", "Catholic imagery turned grotesque.", "Palette and iconography only; it's a 2D game.", "Blasphemous art"]
+ ]},
+ { group: "Hospitals and asylums", id: "hospital", note: "For the hospital: sodium light, green tile, wards, lifts.", items: [
+  ["Silent Hill", "1999 · Konami", "The first great horror hospital.", "Alchemilla Hospital, and its Otherworld version.", "Silent Hill 1999 Alchemilla Hospital"],
+  ["Silent Hill 2", "2001 · Konami (Team Silent)", "Fog, a torch, and the most famous empty hospital in games.", "Brookhaven Hospital: our hospital house reference.", "Silent Hill 2 Brookhaven Hospital"],
+  ["Outlast", "2013 · Red Barrels", "An asylum with a camcorder whose night vision drains batteries.", "Mount Massive Asylum; battery as pressure.", "Outlast Mount Massive Asylum"],
+  ["The Evil Within", "2014 · Tango Gameworks", "A world that rearranges itself around you.", "Beacon Mental Hospital in the first chapters.", "The Evil Within Beacon Mental Hospital"],
+  ["Batman: Arkham Asylum", "2009 · Rocksteady Studios", "Rooms that change when you walk back through a door.", "The Scarecrow sequences, starting at the morgue door.", "Arkham Asylum Scarecrow morgue"],
+  ["Tormented Souls", "2021 · Dual Effect", "Fixed-camera survival horror in a hospital inside a mansion.", "Wildberger Hospital: two of our houses at once.", "Tormented Souls Wildberger Hospital"],
+  ["Thief: Deadly Shadows", "2004 · Ion Storm", "Often named the scariest level in a non-horror game.", "The Shalebridge Cradle: an orphanage that became an asylum.", "Thief Deadly Shadows Shalebridge Cradle"]
+ ]},
+ { group: "Schools and orphanages", id: "school", note: "For the school: lockers, numbered classrooms, faded primaries, childhood gone wrong.", items: [
+  ["Silent Hill", "1999 · Konami", "The school that set the template.", "Midwich Elementary School.", "Silent Hill 1999 Midwich Elementary"],
+  ["Corpse Party", "2008 remake · Team GrisGris", "Friends split up across a cursed school.", "Heavenly Host Elementary: separation as the horror.", "Corpse Party Heavenly Host"],
+  ["White Day: A Labyrinth Named School", "2001 · Sonnori", "Stuck in a school at night with a janitor hunting you.", "Classroom corridors and hiding.", "White Day A Labyrinth Named School"],
+  ["Detention", "2017 · Red Candle Games", "A Taiwanese school haunted by its history.", "Greenwood High School: palette and mood.", "Detention Red Candle Games"],
+  ["Outlast 2", "2017 · Red Barrels", "A Catholic school that keeps returning in flashbacks.", "St. Gerard's school corridors: déjà vu done well.", "Outlast 2 St Gerard school"],
+  ["Rule of Rose", "2006 · Punchline", "An orphanage seen through childhood, in faded sepia.", "Cheerful things gone wrong.", "Rule of Rose"]
+ ]},
+ { group: "The PSX break mode", id: "psx", note: "Phteven's PSX, used only when the house is lying to you.", items: [
+  ["Resident Evil", "1996 · Capcom", "The door-opening transition: a door as pure suspense.", "The slow door animations between rooms. Our doors should feel that loaded.", "Resident Evil 1996 door animation"],
+  ["Signalis", "2022 · rose-engine", "Modern low-poly horror with a confident, clean style.", "How a limited look can still feel deliberate and premium.", "Signalis"],
+  ["Crow Country", "2024 · SFB Games", "PS1-style survival horror made clean and readable.", "Low-poly done crisp rather than muddy.", "Crow Country game"],
+  ["Mouthwashing", "2024 · Wrong Organ", "PSX-style horror with strong art direction.", "Palette and framing in a very small space.", "Mouthwashing game"],
+  ["Paratopic", "2018 · Arbitrary Metric", "PSX look with jump cuts that disorient.", "Jarring cuts as a model for déjà vu transitions.", "Paratopic"],
+  ["Haunted PS1 Demo Disc", "2020 onward · Haunted PS1 community", "A yearly collection of short PSX-style horror games.", "Many takes on wobble, dithering and low-res texture.", "Haunted PS1 Demo Disc"]
+ ]},
+ { group: "Doors, shifting rooms and déjà vu", id: "doors", note: "The games closest to our core mechanic.", items: [
+  ["P.T.", "2014 · Kojima Productions", "One corridor that repeats and changes a little each loop.", "The hallway: same space, one detail wrong.", "P.T. playable teaser hallway"],
+  ["The Exit 8", "2023 · Kotake Create", "Spot what's different in a looping corridor, or go back to the start.", "How small changes become the whole game.", "The Exit 8"],
+  ["Layers of Fear", "2016 · Bloober Team", "Rooms change behind you when you turn around.", "The tonal cousin of our door system.", "Layers of Fear 2016"],
+  ["Silent Hill 4: The Room", "2004 · Konami (Team Silent)", "Your apartment door is chained shut, and holes lead to other places.", "Room 302: the safe room that slowly turns on you.", "Silent Hill 4 The Room 302"],
+  ["Fatal Frame III: The Tormented", "2005 · Tecmo", "A dream mansion that grows each night, built from pieces of other places.", "The Manor of Sleep: déjà vu as architecture.", "Fatal Frame III Manor of Sleep"],
+  ["Antichamber", "2013 · Alexander Bruce", "Doors lead somewhere they can't.", "How to teach players that space isn't reliable.", "Antichamber"],
+  ["Control", "2019 · Remedy Entertainment", "A building that shifts and rearranges.", "The Oldest House: a building that feels alive.", "Control Oldest House"],
+  ["Silent Hill 3", "2003 · Konami (Team Silent)", "Rooms that turn into a worse version of themselves.", "The Otherworld shifts: our room rot and PSX break.", "Silent Hill 3 Otherworld transition"],
+  ["Siren (Forbidden Siren)", "2003 · Sony Japan Studio", "Sightjacking: seeing through a monster's eyes.", "A model for the keyhole verb.", "Siren 2003 sightjacking"]
+ ]},
+ { group: "Threats that look almost right", id: "threats", note: "One thing wrong, rules you can learn.", items: [
+  ["SCP – Containment Breach", "2012 · Undertow Games", "SCP-173 moves only when nobody is looking.", "The model for the Furnishing.", "SCP Containment Breach SCP-173"],
+  ["Alien: Isolation", "2014 · Creative Assembly", "A hunter that tracks sound and learns your habits.", "Hiding, noise and the motion tracker giving you away.", "Alien Isolation"],
+  ["Hello Neighbor", "2017 · Dynamic Pixels", "An AI that learns your routes and sets traps.", "The model for the Caller learning knock codes.", "Hello Neighbor"],
+  ["Haunting Ground", "2005 · Capcom", "Hunted through a castle with no weapon.", "Stalkers who follow you room to room.", "Haunting Ground"],
+  ["Silent Hill 2", "2001 · Konami (Team Silent)", "Monsters that are nearly human in shape.", "The nurses and their posture.", "Silent Hill 2 nurses design"],
+  ["Lethal Company", "2023 · Zeekerss", "A monster that wears a player's look.", "The Masked: when your friend isn't your friend.", "Lethal Company Masked"]
+ ]},
+ { group: "Light, batteries and pressure", id: "light", note: "Keep moving, spend your light, shut the right door.", items: [
+  ["Five Nights at Freddy's", "2014 · Scott Cawthon", "Doors and lights that drain a shared power supply.", "Closing a door as a costly choice.", "Five Nights at Freddy's 1"],
+  ["Slender: The Eight Pages", "2012 · Parsec Productions", "A torch with a battery and a threat that closes in.", "Pressure built from almost nothing.", "Slender The Eight Pages"],
+  ["Alan Wake", "2010 · Remedy Entertainment", "The torch as the main tool, batteries as the currency.", "How light changes what you can see and do.", "Alan Wake flashlight"],
+  ["That's Not My Neighbor", "2024 · Nacho Sama", "Checking who is at the door before you let them in.", "Direct reference for verifying a knock.", "That's Not My Neighbor"]
+ ]},
+ { group: "Sound", id: "sound", note: "Half the art. Knocks, doors and muffled voices.", items: [
+  ["Thief: The Dark Project", "1998 · Looking Glass Studios", "Footsteps that sound different on every surface.", "Our knock-by-material rule.", "Thief The Dark Project sound"],
+  ["Hunt: Showdown", "2019 · Crytek", "Sound as information: glass, crows and chains give players away.", "Noise traps that tell others where you are.", "Hunt Showdown sound design"],
+  ["Hellblade: Senua's Sacrifice", "2017 · Ninja Theory", "Binaural voices that seem to sit around your head.", "Positional, close voices for the dead.", "Hellblade binaural audio"],
+  ["Dead Space", "2008 · EA Redwood Shores", "Industry-famous horror sound design.", "Vents, distant bangs, silence before a scare.", "Dead Space 2008 sound design"],
+  ["Alien: Isolation", "2014 · Creative Assembly", "Sound from behind walls and inside vents.", "How hearing without seeing builds dread.", "Alien Isolation sound design"]
+ ]},
+ { group: "Closest competitors", id: "competitors", note: "Study them to stay different. Red cards are the nearest to our idea.", items: [
+  ["DOORS (Roblox)", "2022 · LSPLASH", "Numbered rooms through doors, monsters with rules.", "Theirs is a linear run. Ours re-rolls and runs on knocks.", "Roblox DOORS game", "game", true],
+  ["Spooky's Jump Scare Mansion", "2014 · Lag Studios", "A mansion of 1,000 numbered rooms.", "How room count and pacing create tension.", "Spooky's Jump Scare Mansion", "game", true],
+  ["Escape the Backrooms", "2022 · Fancy Games", "Co-op exploration of an endless liminal maze.", "How co-op groups get lost and regroup.", "Escape the Backrooms", "game", true],
+  ["Labyrinthine", "2023 · Valko Game Studios", "Co-op horror in procedural mazes.", "Procedural layout for a group.", "Labyrinthine game", "game", true],
+  ["Phasmophobia", "2020 · Kinetic Games", "Prox chat and voice used against the players.", "Hearing a friend get cut off; walkie-talkie range.", "Phasmophobia"],
+  ["Lethal Company", "2023 · Zeekerss", "Co-op horror where prox chat turns comedy into panic.", "Voices fading as friends walk away.", "Lethal Company"],
+  ["Content Warning", "2024 · Landfall", "Co-op horror built to make clips worth sharing.", "Designing for the shareable moment.", "Content Warning game"],
+  ["R.E.P.O.", "2025 · semiwork", "Physics and prox chat co-op horror.", "Readable low-detail art with strong silhouettes.", "R.E.P.O. game"],
+  ["Devour", "2021 · Straight Back Games", "Four-player co-op horror in houses and asylums.", "Co-op pacing and objectives.", "Devour game"],
+  ["The Outlast Trials", "2024 · Red Barrels", "Outlast turned co-op.", "How a solo horror series changed for groups.", "The Outlast Trials"]
+ ]},
+ { group: "Films, shows and books", id: "film", note: "Not games, but they hold the best ideas for doors and knocking.", items: [
+  ["The Others", "2001 film · Alejandro Amenábar", "Every door must be locked before the next is opened.", "The house rules around doors: almost our rule set.", "The Others 2001", "film"],
+  ["The Haunting", "1963 film · Robert Wise", "Pounding on the door at night, and a door that bulges inward.", "The knocking scene: horror without a monster on screen.", "The Haunting 1963 door scene", "film"],
+  ["The Conjuring", "2013 film · James Wan", "The hide-and-clap game, where something else claps back.", "Our knock code turned against the players.", "The Conjuring hide and clap", "film"],
+  ["The Babadook", "2014 film · Jennifer Kent", "A monster announced by a knock rhythm.", "A rhythm as a threat's signature.", "The Babadook", "film"],
+  ["The Shining", "1980 film · Stanley Kubrick", "A hotel whose layout doesn't add up.", "The Overlook's impossible floor plan; the bathroom door.", "The Shining Overlook layout", "film"],
+  ["Insidious", "2010 film · James Wan", "The red door into the Further.", "One door that means everything.", "Insidious red door", "film"],
+  ["Grave Encounters", "2011 film · The Vicious Brothers", "Asylum corridors that loop and rearrange overnight.", "Our hospital house in film form.", "Grave Encounters", "film"],
+  ["Session 9", "2001 film · Brad Anderson", "Filmed in a real abandoned asylum.", "Danvers State Hospital's corridors and light.", "Session 9 Danvers", "film"],
+  ["[REC]", "2007 film · Jaume Balagueró, Paco Plaza", "A building locked down from outside.", "The final penthouse in night vision.", "REC 2007", "film"],
+  ["Suspiria", "1977 film · Dario Argento", "A school drenched in strong colour.", "Palette as threat: for the school house.", "Suspiria 1977", "film"],
+  ["The Nun", "2018 film · Corin Hardy", "A Romanian abbey with a demonic nun.", "Abbey corridors, candles and bells.", "The Nun 2018", "film"],
+  ["Hereditary", "2018 film · Ari Aster", "A family house shown as miniature dioramas.", "Rooms as dollhouse sets: our room-pool idea.", "Hereditary miniatures", "film"],
+  ["Coraline", "2009 film · Henry Selick", "A small door that opens onto a copy of your own house.", "The same house, slightly wrong.", "Coraline little door", "film"],
+  ["The Haunting of Hill House", "2018 series · Mike Flanagan", "The Red Room disguises itself as a different room for each person.", "Our déjà vu rooms exactly.", "Haunting of Hill House Red Room", "film"],
+  ["House of Leaves", "2000 novel · Mark Z. Danielewski", "A house that is bigger inside than outside, with a hallway that wasn't there.", "The idea of a house you can't map.", "House of Leaves", "book"]
+ ]},
+ { group: "Real buildings", id: "places", note: "Layouts, materials and doors from real places.", items: [
+  ["Winchester Mystery House", "San Jose, California", "Doors that open onto walls, stairs into ceilings.", "A real house that doesn't make sense.", "Winchester Mystery House", "place"],
+  ["Danvers State Hospital", "Massachusetts · Kirkbride Plan asylum", "Wards stepping back from a central block.", "A real hospital layout for the hospital house.", "Danvers State Hospital", "place"],
+  ["Waverly Hills Sanatorium", "Louisville, Kentucky", "Long sunlit wards and a tunnel for the dead.", "Hospital materials and light.", "Waverly Hills Sanatorium", "place"],
+  ["Eastern State Penitentiary", "Philadelphia", "Corridors radiating from a central hub.", "A model for the foyer as a hub.", "Eastern State Penitentiary", "place"],
+  ["Pripyat schools", "Chernobyl Exclusion Zone", "Abandoned classrooms left as they were.", "School decay, materials and palette.", "Pripyat school abandoned", "place"],
+  ["Monastery cloister plan", "Medieval architecture", "Rooms arranged around a square walkway.", "A layout for the nunnery.", "Monastery cloister plan architecture", "place"]
+ ]}
+];
+
+const enc = encodeURIComponent;
+const suffix = { game: ' gameplay no commentary', film: ' trailer', book: ' explained', place: ' tour' };
+const watchWord = { game: 'Watch footage', film: 'Watch trailer', book: 'Watch explainer', place: 'Watch a tour' };
+const total = REFS.reduce((n, g) => n + g.items.length, 0);
+document.getElementById('refs').innerHTML =
+  `<p class="muted">${total} references in ${REFS.length} groups.</p>
+   <div class="chips">${REFS.map(g => `<a href="#ref-${g.id}">${g.group} (${g.items.length})</a>`).join('')}</div>
+   <input id="refq" placeholder="Filter by name or idea (e.g. door, hospital, battery)">` +
+  REFS.map(g => `
+  <div class="refgroup" id="ref-${g.id}"><h3>${g.group}</h3><p>${g.note}</p>
+  <div class="grid g3">${g.items.map(([name, meta, study, look, q, kind = 'game', warn]) => `
+    <div class="card ref${warn ? ' warn' : ''}"><h4>${name}</h4><div class="meta">${meta}</div>
+    <div class="study">${study}</div><div class="look">Look at: ${look}</div>
+    <div class="links"><a href="https://en.wikipedia.org/w/index.php?search=${enc(q)}" target="_blank" rel="noopener">Look it up</a><a href="https://www.youtube.com/results?search_query=${enc(q + suffix[kind])}" target="_blank" rel="noopener">${watchWord[kind]}</a></div></div>`).join('')}
+  </div></div>`).join('');
+document.getElementById('refq').addEventListener('input', e => {
+  const t = e.target.value.toLowerCase();
+  document.querySelectorAll('.ref').forEach(c => { c.style.display = c.textContent.toLowerCase().includes(t) ? '' : 'none'; });
+  document.querySelectorAll('.refgroup').forEach(g => { g.style.display = [...g.querySelectorAll('.ref')].some(c => c.style.display !== 'none') ? '' : 'none'; });
+});
+</script>
+<script>
+  const stage = document.getElementById('stage');
+  const base = document.getElementById('base');
+  const psx = document.getElementById('psxBtn');
+  base.onclick = () => { stage.classList.remove('psx'); base.classList.add('on'); psx.classList.remove('on'); };
+  psx.onclick = () => { stage.classList.add('psx'); psx.classList.add('on'); base.classList.remove('on'); };
+</script>
+</body>
+</html>

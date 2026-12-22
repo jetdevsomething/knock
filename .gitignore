@@ -1,0 +1,17 @@
+Greybox/[Ll]ibrary/
+Greybox/[Tt]emp/
+Greybox/[Oo]bj/
+Greybox/[Bb]uild/
+Greybox/[Bb]uilds/
+Greybox/[Ll]ogs/
+Greybox/[Uu]ser[Ss]ettings/
+Greybox/*.csproj
+Greybox/*.sln
+create-project.log
+Greybox/*.slnx
+Greybox/.vs/
+Greybox/.vscode/
+Greybox/[Mm]emoryCaptures/
+Greybox/[Rr]ecordings/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,6 @@
+{
+    "name": "Knock.Editor",
+    "rootNamespace": "Knock.EditorTools",
+    "references": ["Knock", "Unity.Netcode.Runtime"],
+    "includePlatforms": ["Editor"]
+}

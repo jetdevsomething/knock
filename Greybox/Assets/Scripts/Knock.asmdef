@@ -1,0 +1,6 @@
+{
+    "name": "Knock",
+    "rootNamespace": "Knock",
+    "references": ["Unity.Netcode.Runtime", "Unity.Networking.Transport"],
+    "autoReferenced": true
+}
