@@ -7,13 +7,20 @@ namespace Knock
 {
     public struct DoorState : INetworkSerializable, System.IEquatable<DoorState>
     {
-        public const byte Open = 1, Fresh = 2, Chalk = 4, Knocked = 8;
+        /// <summary>
+        /// Open: joined to <see cref="Link"/>, both sides open. Locked: shut, and someone is in the room behind it.
+        /// Knocked: someone knocked on it recently, so it can be opened. Far: the open door whose leaf is hidden,
+        /// so a doorway shows only one door (the opener's). Shut: a player closed it from this side; it won't open
+        /// from this side until they leave the room, or someone opens it from the other side.
+        /// </summary>
+        public const byte Open = 1, Locked = 2, Chalk = 4, Knocked = 8, Far = 16, Shut = 32;
 
-        /// <summary>Index of the door on the other side, or -1 when the link is broken.</summary>
+        /// <summary>
+        /// The door on the other side. While open: the door it's joined to. While shut: where it will lead
+        /// once opened. -1 while shut means it hasn't decided yet.
+        /// </summary>
         public int Link;
         public byte Flags;
-        /// <summary>Server time until which a slammed door can't be used.</summary>
-        public float JamUntil;
 
         public bool Has(byte flag) => (Flags & flag) != 0;
 
@@ -21,10 +28,9 @@ namespace Knock
         {
             s.SerializeValue(ref Link);
             s.SerializeValue(ref Flags);
-            s.SerializeValue(ref JamUntil);
         }
 
-        public bool Equals(DoorState o) => Link == o.Link && Flags == o.Flags && JamUntil.Equals(o.JamUntil);
+        public bool Equals(DoorState o) => Link == o.Link && Flags == o.Flags;
     }
 
     public struct PieceState : INetworkSerializable, System.IEquatable<PieceState>
@@ -50,8 +56,16 @@ namespace Knock
     }
 
     /// <summary>
-    /// The whole house. The host owns all of the rules: which door links where, where knocks go, room rot,
-    /// the relic pieces and reunions. Every machine builds the same rooms from <see cref="Seed"/> and draws
+    /// The whole house. The host owns all of the rules: where each door leads, which doors are locked,
+    /// knocks, room rot, the relic pieces and reunions.
+    ///
+    /// Door model ("lock = someone's behind it"):
+    /// - A shut door decides where it leads when a living player walks up to it (or knocks on / tries it),
+    ///   by pairing with a random undecided shut door in another room. It keeps that pairing until opened.
+    /// - A shut door is locked while someone (a living player or the monster) is in the room it leads to.
+    ///   Otherwise it opens freely.
+    /// - A knock is heard on the paired door. Whoever hears it can open their side, even if it's locked.
+    /// - Closing a door drops the pairing on both sides at once. Next time, it won't lead back to the room it just closed on. Every machine builds the same rooms from <see cref="Seed"/> and draws
     /// the doors from <see cref="Doors"/>.
     /// </summary>
     public class House : NetworkBehaviour
@@ -74,14 +88,13 @@ namespace Knock
         MonsterNet monster;
 
         // ---- host-only state ----
-        class InKnock { public int From, Kind; public float Expires; public ulong Knocker; }
-        class OutKnock { public float Start, HouseAt; }
-        readonly Dictionary<int, InKnock> incoming = new Dictionary<int, InKnock>(); // keyed by the door being knocked on
-        readonly Dictionary<int, OutKnock> outgoing = new Dictionary<int, OutKnock>(); // keyed by the knocker's door
-        readonly HashSet<int> explored = new HashSet<int>();
+        class InKnock { public int Kind; public float Expires; }
+        readonly Dictionary<int, InKnock> incoming = new Dictionary<int, InKnock>(); // keyed by the door that hears the knock
+        readonly Dictionary<int, int> lastRoom = new Dictionary<int, int>(); // the room each door led to before it was closed
+        readonly Dictionary<int, ulong> shutBy = new Dictionary<int, ulong>(); // doors a player shut, and who
         readonly Dictionary<(ulong, ulong), float> apart = new Dictionary<(ulong, ulong), float>();
         readonly int[] heard = new int[6];
-        float[] rotTime = new float[0], extraRot = new float[0];
+        float[] rotTime = new float[0];
         bool[] wasOccupied = new bool[0];
         float restartAt = -1f;
 
@@ -97,6 +110,7 @@ namespace Knock
         public override void OnNetworkSpawn()
         {
             I = this;
+            Sfx.Route = HearAt;
             Seed.OnValueChanged += (_, s) => Rebuild(s);
             if (IsServer)
             {
@@ -150,35 +164,13 @@ namespace Knock
             var rng = new System.Random(seed * 31 + 7);
             int doorCount = Level.Doors.Count, roomCount = Level.Rooms.Count;
 
+            // Every door starts shut and undecided. Each one decides where it leads when someone walks up to it.
             Doors.Clear();
             for (int i = 0; i < doorCount; i++) Doors.Add(new DoorState { Link = -1 });
-
-            // Fresh doors: a random tree so every room starts reachable, then pair up whatever is left.
-            var free = Level.Rooms.Select(r => new List<int>(r.doors)).ToList();
-            foreach (var list in free) K.Shuffle(list, rng);
-            var order = Enumerable.Range(1, roomCount - 1).ToList();
-            K.Shuffle(order, rng);
-            var connected = new List<int> { 0 };
-            foreach (int r in order)
-            {
-                var hosts = connected.Where(c => free[c].Count > 0).ToList();
-                if (hosts.Count > 0 && free[r].Count > 0)
-                {
-                    int c = hosts[rng.Next(hosts.Count)];
-                    FreshLink(Take(free[r]), Take(free[c]));
-                }
-                connected.Add(r);
-            }
-            var rest = free.SelectMany(l => l).ToList();
-            K.Shuffle(rest, rng);
-            for (int i = 0; i + 1 < rest.Count; i += 2)
-                if (Level.Doors[rest[i]].room != Level.Doors[rest[i + 1]].room)
-                    FreshLink(rest[i], rest[i + 1]);
 
             Rot.Clear();
             for (int r = 0; r < roomCount; r++) Rot.Add(0);
             rotTime = new float[roomCount];
-            extraRot = new float[roomCount];
             wasOccupied = new bool[roomCount];
 
             Pieces.Clear();
@@ -186,14 +178,12 @@ namespace Knock
             K.Shuffle(pieceRooms, rng);
             foreach (int r in pieceRooms.Take(K.PieceCount))
             {
-                var offset = new Vector3((float)rng.NextDouble() * 6f - 3f, 1f, (float)rng.NextDouble() * 6f - 3f);
-                Pieces.Add(new PieceState { Room = r, Pos = Level.Rooms[r].center + offset, Carrier = PieceState.Nobody });
+                Pieces.Add(new PieceState { Room = r, Pos = Level.RandomPoint(r, 1.5f, rng) + Vector3.up, Carrier = PieceState.Nobody });
             }
 
             incoming.Clear();
-            outgoing.Clear();
-            explored.Clear();
-            explored.Add(0);
+            lastRoom.Clear();
+            shutBy.Clear();
             apart.Clear();
             System.Array.Clear(heard, 0, heard.Length);
             Phase.Value = 0;
@@ -214,19 +204,6 @@ namespace Knock
 
         int FarRoom() => Level.Rooms.Count - 1;
 
-        static int Take(List<int> list)
-        {
-            int v = list[list.Count - 1];
-            list.RemoveAt(list.Count - 1);
-            return v;
-        }
-
-        void FreshLink(int a, int b)
-        {
-            Doors[a] = new DoorState { Link = b, Flags = DoorState.Fresh };
-            Doors[b] = new DoorState { Link = a, Flags = DoorState.Fresh };
-        }
-
         // =====================================================================================
         //  Helpers
         // =====================================================================================
@@ -240,83 +217,166 @@ namespace Knock
 
         public int RoomOf(PlayerNet p) => Level.RoomAt(p.Pos.Value);
         bool Valid(int d) => d >= 0 && d < Doors.Count;
-        bool Jammed(int d) => Doors[d].JamUntil > Now;
-        /// <summary>Shut, unlinked and not jammed: the only kind of door a knock can reach.</summary>
-        bool Free(int d) => !Doors[d].Has(DoorState.Open) && Doors[d].Link < 0 && !Jammed(d);
-        int CarriedCount => Pieces.Count == 0 ? 0 : Enumerable.Range(0, Pieces.Count).Count(i => Pieces[i].Carried);
+        /// <summary>Shut and not yet decided: the only kind of door a new pairing can use.</summary>
+        bool Undecided(int d) => !Doors[d].Has(DoorState.Open) && Doors[d].Link < 0;
+
+        /// <summary>Rooms with a living player or the monster in them. Their doors are locked from the other side.</summary>
+        bool[] Occupancy()
+        {
+            var occupied = new bool[Level.Rooms.Count];
+            foreach (var p in Players)
+            {
+                if (p.Dead.Value) continue;
+                int r = RoomOf(p);
+                if (r >= 0) occupied[r] = true;
+            }
+            if (monster)
+            {
+                int m = monster.Room;
+                if (m >= 0) occupied[m] = true;
+            }
+            return occupied;
+        }
+
+        /// <summary>Shut, decided, and someone is in the room it leads to.</summary>
+        bool LockedNow(int d, bool[] occupied)
+        {
+            var s = Doors[d];
+            return !s.Has(DoorState.Open) && s.Link >= 0 && occupied[Level.Doors[s.Link].room];
+        }
 
         void SetLink(int d, int link, byte flags)
         {
             var s = Doors[d];
             s.Link = link;
-            s.Flags = (byte)(flags | (s.Flags & DoorState.Chalk));
+            s.Flags = (byte)(flags | (s.Flags & (DoorState.Chalk | DoorState.Shut)));
             Doors[d] = s;
         }
 
-        void SetKnocked(int d, bool on)
+        void SetFlag(int d, byte flag, bool on)
         {
             var s = Doors[d];
-            s.Flags = on ? (byte)(s.Flags | DoorState.Knocked) : (byte)(s.Flags & ~DoorState.Knocked);
+            byte f = on ? (byte)(s.Flags | flag) : (byte)(s.Flags & ~flag);
+            if (f == s.Flags) return;
+            s.Flags = f;
             Doors[d] = s;
         }
 
-        void Jam(int d)
+        /// <summary>Drops a shut door's pairing on both sides, and any knock on it.</summary>
+        void Unpair(int d)
         {
             var s = Doors[d];
-            s.JamUntil = Now + K.JamTime;
-            Doors[d] = s;
+            if (s.Has(DoorState.Open)) return;
+            int b = s.Link;
+            SetLink(d, -1, 0);
+            incoming.Remove(d);
+            if (b >= 0 && Doors[b].Link == d && !Doors[b].Has(DoorState.Open))
+            {
+                SetLink(b, -1, 0);
+                incoming.Remove(b);
+            }
         }
 
-        /// <summary>Joins two doors and opens both sides.</summary>
+        /// <summary>Pairs two shut doors in different rooms, so each leads to the other's room once opened.</summary>
+        public void Pair(int a, int b)
+        {
+            if (!Valid(a) || !Valid(b) || a == b || Level.Doors[a].room == Level.Doors[b].room) return;
+            if (Doors[a].Has(DoorState.Open) || Doors[b].Has(DoorState.Open)) return;
+            Unpair(a);
+            Unpair(b);
+            SetLink(a, b, 0);
+            SetLink(b, a, 0);
+            var occupied = Occupancy();
+            SetFlag(a, DoorState.Locked, LockedNow(a, occupied));
+            SetFlag(b, DoorState.Locked, LockedNow(b, occupied));
+        }
+
+        /// <summary>
+        /// A shut door decides where it leads: any undecided shut door in another room, at random. Never the room
+        /// it was just closed on (unless nothing else is free), so closing a door always takes you somewhere new,
+        /// and never a room this one is already joined to through another door.
+        /// </summary>
+        void Decide(int d)
+        {
+            if (!Undecided(d)) return;
+            int room = Level.Doors[d].room;
+            int last = lastRoom.TryGetValue(d, out int lr) ? lr : -1;
+
+            // Two rooms are joined by one door at most: skip rooms this one already opens onto, or will.
+            var joined = new HashSet<int>();
+            foreach (int own in Level.Rooms[room].doors)
+                if (Doors[own].Link >= 0) joined.Add(Level.Doors[Doors[own].Link].room);
+
+            var options = new List<int>();
+            var fallback = new List<int>();
+            for (int e = 0; e < Doors.Count; e++)
+            {
+                int er = Level.Doors[e].room;
+                if (er == room || joined.Contains(er) || !Undecided(e)) continue;
+                int theirLast = lastRoom.TryGetValue(e, out int el) ? el : -1;
+                if (er == last || theirLast == room) fallback.Add(e);
+                else options.Add(e);
+            }
+            if (options.Count == 0) options = fallback;
+            if (options.Count > 0) Pair(d, options[Random.Range(0, options.Count)]);
+        }
+
+        /// <summary>Joins two doors and opens both sides. <paramref name="a"/> is the side that opened it and keeps its leaf.</summary>
         public void Link(int a, int b)
         {
-            // Break any old fresh link these doors still had.
+            // Whatever these doors were paired with before is released.
             foreach (int d in new[] { a, b })
             {
                 int old = Doors[d].Link;
-                if (old >= 0 && old != a && old != b) SetLink(old, -1, 0);
+                if (old >= 0 && old != a && old != b) Unpair(old);
             }
             SetLink(a, b, DoorState.Open);
-            SetLink(b, a, DoorState.Open);
+            SetLink(b, a, (byte)(DoorState.Open | DoorState.Far));
+            Unshut(a);
+            Unshut(b);
             incoming.Remove(a);
             incoming.Remove(b);
-            outgoing.Remove(a);
-            outgoing.Remove(b);
         }
 
+        /// <summary>Shuts both sides and breaks the link. Each side will lead somewhere new.</summary>
         void Close(int a, bool slam, ulong who)
         {
             var s = Doors[a];
             if (!s.Has(DoorState.Open)) return;
             int b = s.Link;
             SetLink(a, -1, 0);
-            if (b >= 0) SetLink(b, -1, 0);
+            if (b >= 0)
+            {
+                lastRoom[a] = Level.Doors[b].room;
+                lastRoom[b] = Level.Doors[a].room;
+                SetLink(b, -1, 0);
+            }
+            // A player who shuts a door can't simply reopen it to re-roll: it holds from their side.
+            if (who != MonsterId && PlayerOf(who) != null)
+            {
+                shutBy[a] = who;
+                SetFlag(a, DoorState.Shut, true);
+            }
             if (slam)
             {
-                Jam(a);
-                if (b >= 0) Jam(b);
                 SlamFxRpc(a);
                 if (b >= 0) SlamFxRpc(b);
-                if (monster) monster.Disturb(Level.Doors[a].room, who);
+                if (monster && who != MonsterId) monster.Disturb(Level.Doors[a].room, who);
             }
             else
             {
-                ClickFxRpc(a);
-                if (b >= 0) ClickFxRpc(b);
+                CreakFxRpc(a);
+                if (b >= 0) CreakFxRpc(b);
             }
         }
 
-        static int Pick(List<int> items, List<float> weights)
+        /// <summary>Stands for the monster wherever a player id is expected.</summary>
+        public const ulong MonsterId = ulong.MaxValue;
+
+        void Unshut(int d)
         {
-            float total = weights.Sum();
-            if (items.Count == 0 || total <= 0f) return -1;
-            float roll = Random.value * total;
-            for (int i = 0; i < items.Count; i++)
-            {
-                roll -= weights[i];
-                if (roll <= 0f) return items[i];
-            }
-            return items[items.Count - 1];
+            shutBy.Remove(d);
+            SetFlag(d, DoorState.Shut, false);
         }
 
         void Hint(string msg, ulong who) => HintRpc(msg, RpcTarget.Single(who, RpcTargetUse.Temp));
@@ -333,17 +393,32 @@ namespace Knock
             if (pl == null || !Valid(d) || Phase.Value != 0) return;
             if (pl.Dead.Value) { Drift(pl); return; }
 
+            if (Doors[d].Has(DoorState.Open)) return;
+            Decide(d);
             var s = Doors[d];
-            if (s.Has(DoorState.Open)) return;
-            if (Jammed(d)) { Hint("It's jammed. Give it a few seconds.", who); return; }
+            if (s.Link < 0) { Hint("It won't budge.", who); return; }
+
+            // Someone knocked on this door: you can let them in, locked or not.
             if (incoming.TryGetValue(d, out var knock)) { Answer(d, knock, who); return; }
-            if (s.Has(DoorState.Fresh) && s.Link >= 0 && !Jammed(s.Link))
+
+            if (Doors[d].Has(DoorState.Shut))
             {
-                Link(d, s.Link);
-                ClickFxRpc(d);
+                RattleFxRpc(d);
+                Hint(shutBy.TryGetValue(d, out var by) && by == who
+                    ? "You shut this door. It won't open from this side until you leave the room."
+                    : "It's been shut from this side. It won't open until whoever shut it leaves the room.", who);
                 return;
             }
-            Hint("Locked. Knock on it (Q) and wait for an answer.", who);
+
+            if (LockedNow(d, Occupancy()))
+            {
+                SetFlag(d, DoorState.Locked, true);
+                RattleFxRpc(d);
+                Hint("Locked. Someone or something is on the other side. Knock (Q).", who);
+                return;
+            }
+            Link(d, s.Link);
+            OpenFxRpc(d, s.Link);
         }
 
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
@@ -375,31 +450,11 @@ namespace Knock
                 heard[count]++; // the Caller learns the rhythms it hears
             }
 
-            if (!Free(d)) return;
-            Route(d, count, kind, who);
-            if (kind == KindPlayer && !outgoing.ContainsKey(d))
-                outgoing[d] = new OutKnock { Start = Now, HouseAt = Now + Random.Range(K.HouseAnswerMin, K.HouseAnswerMax) };
-        }
-
-        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
-        public void ListenRpc(int d, RpcParams p = default)
-        {
-            ulong who = p.Receive.SenderClientId;
-            if (!Valid(d)) return;
-            if (!incoming.TryGetValue(d, out var k))
-            {
-                Hint(Doors[d].Has(DoorState.Open) ? "It's open." : "Silence on the other side.", who);
-                return;
-            }
-            string msg = k.Kind switch
-            {
-                KindPlayer => "Someone breathing, close to the wood. They shift their weight.",
-                KindDead => "Cold air through the keyhole. Nothing breathes.",
-                KindMonster => "Slow, wet breathing. It doesn't move when you whisper.",
-                _ => "Silence.",
-            };
-            Hint(msg, who);
-            if (k.Kind == KindPlayer) Hint("Someone is listening at your door.", k.Knocker);
+            if (Doors[d].Has(DoorState.Open)) return;
+            Decide(d);
+            int target = Doors[d].Link;
+            if (target < 0) return;
+            KnockOn(target, count, kind, kind == KindDead ? StyleHollow : StylePlayer, who);
         }
 
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
@@ -418,114 +473,206 @@ namespace Knock
         }
 
         // =====================================================================================
-        //  Knock routing
+        //  Knocking
         // =====================================================================================
 
-        /// <summary>Sends a knock from a shut door to another shut door, favouring rooms where other players are.</summary>
-        void Route(int from, int count, int kind, ulong knocker)
+        /// <summary>A knock arrives on <paramref name="target"/>. Whoever is in that room hears it and may open it.</summary>
+        void KnockOn(int target, int count, int kind, byte style, ulong knocker = ulong.MaxValue)
         {
-            int fromRoom = Level.Doors[from].room;
-            var alive = Players.Where(pl => !pl.Dead.Value && pl.OwnerClientId != knocker).Select(RoomOf).ToList();
-            var doors = new List<int>();
-            var weights = new List<float>();
-            for (int d = 0; d < Doors.Count; d++)
+            incoming[target] = new InKnock { Kind = kind, Expires = Now + K.KnockAnswerWindow };
+            SetFlag(target, DoorState.Knocked, true);
+            KnockFxRpc(target, count, style);
+            // The monster hears living players knocking on its room's doors, and comes to open them.
+            if (kind == KindPlayer && monster && monster.Room == Level.Doors[target].room) monster.KnockedOn(target, knocker);
+        }
+
+        /// <summary>The monster has left its room: knocks it made can no longer be let in.</summary>
+        public void ClearMonsterKnocks()
+        {
+            foreach (var kv in incoming.Where(kv => kv.Value.Kind == KindMonster).ToList())
             {
-                int r = Level.Doors[d].room;
-                if (r == fromRoom || !Free(d) || incoming.ContainsKey(d)) continue;
-                float w = 1f;
-                if (alive.Contains(r)) w *= 6f;
-                if (!explored.Contains(r)) w *= 1.5f;
-                doors.Add(d);
-                weights.Add(w);
+                incoming.Remove(kv.Key);
+                SetFlag(kv.Key, DoorState.Knocked, false);
             }
-            int target = Pick(doors, weights);
-            if (target < 0) return;
-            incoming[target] = new InKnock { From = from, Kind = kind, Expires = Now + K.KnockAnswerWindow, Knocker = knocker };
-            SetKnocked(target, true);
-            KnockFxRpc(target, count, kind == KindDead ? StyleHollow : StylePlayer);
+        }
+
+        /// <summary>The monster opens a shut, paired door of its room. Returns the door on the other side, or -1.</summary>
+        public int MonsterOpen(int door)
+        {
+            if (!Valid(door) || Doors[door].Has(DoorState.Open)) return -1;
+            int partner = Doors[door].Link;
+            if (partner < 0 || Doors[partner].Has(DoorState.Open) || Doors[partner].Link != door) return -1;
+            Link(partner, door); // the leaf swings into the knocker's room
+            SlamFxRpc(partner);
+            return partner;
         }
 
         void Answer(int target, InKnock k, ulong who)
         {
             incoming.Remove(target);
-            SetKnocked(target, false);
-            if (!Free(k.From) || Jammed(target))
+            SetFlag(target, DoorState.Knocked, false);
+            int from = Doors[target].Link;
+            if (from < 0 || Doors[from].Link != target)
             {
                 Hint("Nobody's there any more.", who);
                 return;
             }
-            Link(k.From, target);
-            ClickFxRpc(target);
+            Link(target, from);
+            OpenFxRpc(target, from);
             if (k.Kind == KindMonster && monster) monster.ComeThrough(target, who);
         }
 
-        /// <summary>The Caller knocks on a door in a living player's room, using the rhythm it has heard most.</summary>
-        public void MonsterKnock(int monsterRoom)
+        /// <summary>
+        /// Picks the door of its room the Caller will walk to and knock on: one that leads to a living player's room.
+        /// If none of its doors does yet, one of them pairs with a shut door in a player's room. -1 if there's none.
+        /// With <paramref name="onlyRoom"/>, only that room's players count.
+        /// </summary>
+        public int MonsterKnockDoor(int monsterRoom, int onlyRoom = -1)
         {
-            if (monsterRoom < 0) return;
-            var targets = Players.Where(pl => !pl.Dead.Value).ToList();
-            if (targets.Count == 0) return;
-            int room = RoomOf(targets[Random.Range(0, targets.Count)]);
-            if (room < 0 || room == monsterRoom) return;
-            var doors = Level.Rooms[room].doors.Where(d => Free(d) && !incoming.ContainsKey(d)).ToList();
-            var from = Level.Rooms[monsterRoom].doors.Where(Free).ToList();
-            if (doors.Count == 0 || from.Count == 0) return;
+            if (monsterRoom < 0) return -1;
+            var playerRooms = Players.Where(pl => !pl.Dead.Value).Select(RoomOf).Where(r => r >= 0 && r != monsterRoom && (onlyRoom < 0 || r == onlyRoom)).ToList();
+            if (playerRooms.Count == 0) return -1;
 
-            int best = 2, bestCount = 0;
-            for (int i = 1; i < heard.Length; i++) if (heard[i] > bestCount) { bestCount = heard[i]; best = i; }
-
-            int target = doors[Random.Range(0, doors.Count)];
-            incoming[target] = new InKnock { From = from[Random.Range(0, from.Count)], Kind = KindMonster, Expires = Now + K.KnockAnswerWindow, Knocker = PieceState.Nobody };
-            SetKnocked(target, true);
-            KnockFxRpc(target, best, StyleWrong);
-        }
-
-        /// <summary>Where the house sends an unanswered knocker. Carried relic pieces pull doors toward the foyer.</summary>
-        int HouseDest(int from)
-        {
-            int fromRoom = Level.Doors[from].room;
-            int carried = CarriedCount;
-            var doors = new List<int>();
-            var weights = new List<float>();
-            for (int d = 0; d < Doors.Count; d++)
+            int door = -1;
+            foreach (int d in Level.Rooms[monsterRoom].doors)
             {
-                int r = Level.Doors[d].room;
-                if (r == fromRoom || !Free(d)) continue;
-                float w = r == 0 ? 1f + 3f * carried : 1f;
-                if (!explored.Contains(r)) w *= 1.5f;
-                doors.Add(d);
-                weights.Add(w);
+                var s = Doors[d];
+                if (!s.Has(DoorState.Open) && s.Link >= 0 && playerRooms.Contains(Level.Doors[s.Link].room)) { door = d; break; }
             }
-            return Pick(doors, weights);
-        }
-
-        /// <summary>Monster entry: links a door in the target room to the monster's room and returns it.</summary>
-        public int BurstDoor(int room, int monsterRoom)
-        {
-            var shut = Level.Rooms[room].doors.Where(d => !Doors[d].Has(DoorState.Open)).ToList();
-            if (shut.Count == 0)
+            if (door < 0)
             {
-                var open = Level.Rooms[room].doors;
-                return open.Count > 0 ? open[Random.Range(0, open.Count)] : -1;
+                var mine = Level.Rooms[monsterRoom].doors.Where(Undecided).ToList();
+                int room = playerRooms[Random.Range(0, playerRooms.Count)];
+                var theirs = Level.Rooms[room].doors.Where(Undecided).ToList();
+                if (mine.Count == 0 || theirs.Count == 0) return -1;
+                door = mine[Random.Range(0, mine.Count)];
+                Pair(door, theirs[Random.Range(0, theirs.Count)]);
             }
-            int door = shut[Random.Range(0, shut.Count)];
-            var partners = monsterRoom >= 0 ? Level.Rooms[monsterRoom].doors.Where(Free).ToList() : new List<int>();
-            if (partners.Count == 0)
-                partners = Enumerable.Range(0, Doors.Count).Where(d => Free(d) && Level.Doors[d].room != room).ToList();
-            if (partners.Count > 0) Link(door, partners[Random.Range(0, partners.Count)]);
-            incoming.Remove(door);
-            SetKnocked(door, false);
-            SlamFxRpc(door);
             return door;
         }
 
-        public PlayerNet PickHuntTarget()
+        /// <summary>
+        /// The Caller, standing at <paramref name="door"/>, knocks on it with the rhythm it has heard most. It's
+        /// heard on the paired door. Returns false if the door no longer leads anywhere.
+        /// </summary>
+        public bool MonsterKnockOn(int door)
         {
-            var alive = Players.Where(pl => !pl.Dead.Value && RoomOf(pl) >= 0).ToList();
-            if (alive.Count == 0) return null;
-            // Go for the biggest group, so the chase splits people up.
-            var group = alive.GroupBy(RoomOf).OrderByDescending(g => g.Count()).ThenBy(_ => Random.value).First().ToList();
-            return group[Random.Range(0, group.Count)];
+            if (!Valid(door) || Doors[door].Has(DoorState.Open) || Doors[door].Link < 0) return false;
+            int best = 2, bestCount = 0;
+            for (int i = 1; i < heard.Length; i++) if (heard[i] > bestCount) { bestCount = heard[i]; best = i; }
+            KnockOn(Doors[door].Link, best, KindMonster, StyleWrong);
+            return true;
+        }
+
+        /// <summary>
+        /// Whether the monster, at shut door <paramref name="door"/> of its room, can open it: decides where it leads
+        /// first. False if it leads nowhere, a player shut it from this side, or a living player is behind it.
+        /// </summary>
+        public bool MonsterCanOpen(int door)
+        {
+            if (!Valid(door) || Doors[door].Has(DoorState.Open)) return false;
+            Decide(door);
+            var s = Doors[door];
+            return s.Link >= 0 && !s.Has(DoorState.Shut) && !PlayerBehind(door);
+        }
+
+        /// <summary>A living player is in the room this shut door leads to.</summary>
+        public bool PlayerBehind(int door)
+        {
+            int link = Doors[door].Link;
+            if (link < 0) return false;
+            int room = Level.Doors[link].room;
+            return Players.Any(p => !p.Dead.Value && RoomOf(p) == room);
+        }
+
+        /// <summary>The monster opens a shut, unlocked door of its room, as a player would. Returns the far side, or -1.</summary>
+        public int MonsterOpenDoor(int door)
+        {
+            if (!MonsterCanOpen(door)) return -1;
+            int partner = Doors[door].Link;
+            Link(door, partner);
+            OpenFxRpc(door, partner);
+            return partner;
+        }
+
+        /// <summary>The monster closes an open door behind it, eased shut or slammed. Unlike a player, it doesn't hold it shut.</summary>
+        public void MonsterClose(int door, bool slam)
+        {
+            if (Valid(door)) Close(door, slam, MonsterId);
+        }
+
+        /// <summary>
+        /// The door of <paramref name="from"/> to go through next to reach <paramref name="to"/> through open doors
+        /// only, at most <paramref name="maxHops"/> doors away. -1 if there's no such way.
+        /// </summary>
+        public int OpenStep(int from, int to, int maxHops)
+        {
+            if (from < 0 || to < 0 || from == to) return -1;
+            var firstDoor = new Dictionary<int, int> { [from] = -1 };
+            var frontier = new List<int> { from };
+            for (int hop = 0; hop < maxHops && frontier.Count > 0; hop++)
+            {
+                var next = new List<int>();
+                foreach (int room in frontier)
+                    foreach (int d in Level.Rooms[room].doors)
+                    {
+                        var s = Doors[d];
+                        if (!s.Has(DoorState.Open) || s.Link < 0) continue;
+                        int r2 = Level.Doors[s.Link].room;
+                        if (firstDoor.ContainsKey(r2)) continue;
+                        firstDoor[r2] = room == from ? d : firstDoor[room];
+                        if (r2 == to) return firstDoor[r2];
+                        next.Add(r2);
+                    }
+                frontier = next;
+            }
+            return -1;
+        }
+
+        /// <summary>
+        /// Where the local player hears a sound made at <paramref name="pos"/>, and how loud. Rooms are far apart in
+        /// the world, so a sound in another room is carried through open doorways: it's heard from the doorway on
+        /// the listener's side, quieter for each room further away. Nothing if no open way leads there.
+        /// </summary>
+        (bool heard, Vector3 pos, float volume) HearAt(Vector3 pos)
+        {
+            var me = LocalPlayer.I;
+            if (Level == null || me == null || Doors.Count != Level.Doors.Count) return (true, pos, 1f);
+            int src = Level.RoomAt(pos), mine = me.Room;
+            if (src < 0 || mine < 0 || src == mine) return (true, pos, 1f);
+
+            // Walk out from the listener's room through open doors; remember the door it left by and how far it went.
+            var entry = new Dictionary<int, (int first, int inDoor, float dist)> { [mine] = (-1, -1, 0f) };
+            var frontier = new List<int> { mine };
+            for (int hop = 1; hop <= K.S.soundThroughDoors && frontier.Count > 0; hop++)
+            {
+                var next = new List<int>();
+                foreach (int room in frontier)
+                {
+                    var at = entry[room];
+                    foreach (int d in Level.Rooms[room].doors)
+                    {
+                        var s = Doors[d];
+                        if (!s.Has(DoorState.Open) || s.Link < 0) continue;
+                        int r2 = Level.Doors[s.Link].room;
+                        if (entry.ContainsKey(r2)) continue;
+                        // Distance across this room, from where the sound came in (or the listener) to this door.
+                        var from = at.inDoor < 0 ? me.transform.position : Level.Doors[at.inDoor].frame.position;
+                        float dist = at.dist + K.Flat(Level.Doors[d].frame.position - from);
+                        entry[r2] = (at.first < 0 ? d : at.first, s.Link, dist);
+                        if (r2 == src)
+                        {
+                            float total = dist + K.Flat(pos - Level.Doors[s.Link].frame.position);
+                            float volume = Mathf.Pow(0.7f, hop - 1) * Mathf.Clamp(1f - total / 45f, 0.15f, 1f);
+                            int door = entry[r2].first;
+                            return (true, Level.Inside(door, 0.3f) + Vector3.up * 1.3f, volume);
+                        }
+                        next.Add(r2);
+                    }
+                }
+                frontier = next;
+            }
+            return (false, pos, 0f);
         }
 
         public void Kill(ulong id)
@@ -580,21 +727,34 @@ namespace Knock
             foreach (var kv in incoming.Where(kv => now > kv.Value.Expires).ToList())
             {
                 incoming.Remove(kv.Key);
-                SetKnocked(kv.Key, false);
+                SetFlag(kv.Key, DoorState.Knocked, false);
             }
 
-            // The house answers knockers nobody else answered, with a worse room the longer they waited.
-            foreach (var kv in outgoing.ToList())
+            // Shut doors decide where they lead as living players walk up to them.
+            foreach (var p in players)
             {
-                if (!Free(kv.Key)) { outgoing.Remove(kv.Key); continue; }
-                if (now < kv.Value.HouseAt) continue;
-                outgoing.Remove(kv.Key);
-                int dest = HouseDest(kv.Key);
-                if (dest < 0) continue;
-                extraRot[Level.Doors[dest].room] += (now - kv.Value.Start) * 2f;
-                Link(kv.Key, dest);
-                KnockFxRpc(kv.Key, 1, StyleHouse);
-                MsgRpc("Nobody answered. The house did. The door swings open.", Level.Doors[kv.Key].room);
+                if (p.Dead.Value) continue;
+                int r = RoomOf(p);
+                if (r < 0) continue;
+                foreach (int d in Level.Rooms[r].doors)
+                    if (Undecided(d) && K.Flat(p.Pos.Value - Level.Doors[d].frame.position) < K.DecideRadius) Decide(d);
+            }
+
+            // A door shut by a player holds from that side until they leave its room (or die, or go).
+            foreach (var kv in shutBy.ToList())
+            {
+                var closer = PlayerOf(kv.Value);
+                if (closer == null || closer.Dead.Value || RoomOf(closer) != Level.Doors[kv.Key].room) Unshut(kv.Key);
+            }
+
+            // Locks follow who is in the room behind each door. A lock clicks when it changes.
+            var occ = Occupancy();
+            for (int d = 0; d < Doors.Count; d++)
+            {
+                bool locked = LockedNow(d, occ);
+                if (Doors[d].Has(DoorState.Locked) == locked) continue;
+                SetFlag(d, DoorState.Locked, locked);
+                if (!Doors[d].Has(DoorState.Open)) ClickFxRpc(d);
             }
 
             // Room rot.
@@ -603,28 +763,22 @@ namespace Knock
             {
                 if (p.Dead.Value) continue;
                 int r = RoomOf(p);
-                if (r < 0) continue;
-                occupied[r] = true;
-                explored.Add(r);
+                if (r >= 0) occupied[r] = true;
             }
             for (int r = 0; r < occupied.Length; r++)
             {
                 if (occupied[r]) rotTime[r] += dt;
-                else
-                {
-                    if (wasOccupied[r]) extraRot[r] = 0f;
-                    rotTime[r] = 0f;
-                }
+                else rotTime[r] = 0f;
                 wasOccupied[r] = occupied[r];
-                float t = occupied[r] ? rotTime[r] + extraRot[r] : 0f;
+                float t = occupied[r] ? rotTime[r] : 0f;
                 byte stage = (byte)(t >= K.RotRot ? 3 : t >= K.RotWrong ? 2 : t >= K.RotUnease ? 1 : 0);
                 if (Rot[r] == stage) continue;
                 if (stage == 2 && Level.Rooms[r].doors.Count > 0)
                     KnockFxRpc(Level.Rooms[r].doors[Random.Range(0, Level.Rooms[r].doors.Count)], 1, StyleHouse);
                 if (stage == 3 && monster)
                 {
-                    var victim = players.FirstOrDefault(pl => !pl.Dead.Value && RoomOf(pl) == r);
-                    if (victim != null) monster.Arrive(r, victim.OwnerClientId);
+                    // The house calls it: it comes to a door of this room and knocks.
+                    monster.Summon(r);
                 }
                 Rot[r] = stage;
             }
@@ -671,6 +825,7 @@ namespace Knock
             if (delivered >= K.PieceCount)
             {
                 Phase.Value = 1;
+                if (monster) monster.StopHunting();
                 restartAt = now + 12f;
                 MsgRpc($"The relic is whole. You got out. Reunions: {Reunions.Value}. Time: {now - RunStart.Value:0}s.", -1);
                 return;
@@ -706,6 +861,7 @@ namespace Knock
             if (players.Count > 0 && players.All(pl => pl.Dead.Value))
             {
                 Phase.Value = 2;
+                if (monster) monster.StopHunting();
                 restartAt = now + 6f;
                 MsgRpc("Everyone is gone. The house resets.", -1);
             }
@@ -755,10 +911,36 @@ namespace Knock
             if (Level != null && d >= 0 && d < Level.Doors.Count) Sfx.Slam(DoorSoundPos(d));
         }
 
+        /// <summary>A door opens. Heard in both rooms it now joins.</summary>
+        [Rpc(SendTo.ClientsAndHost)]
+        public void OpenFxRpc(int a, int b)
+        {
+            if (Level == null) return;
+            if (a >= 0 && a < Level.Doors.Count) Sfx.Open(DoorSoundPos(a));
+            if (b >= 0 && b < Level.Doors.Count) Sfx.Open(DoorSoundPos(b));
+        }
+
+        /// <summary>A door is eased shut.</summary>
+        [Rpc(SendTo.ClientsAndHost)]
+        public void CreakFxRpc(int d)
+        {
+            if (Level != null && d >= 0 && d < Level.Doors.Count) Sfx.Creak(DoorSoundPos(d));
+        }
+
         [Rpc(SendTo.ClientsAndHost)]
         public void ClickFxRpc(int d)
         {
             if (Level != null && d >= 0 && d < Level.Doors.Count) Sfx.Click(DoorSoundPos(d));
+        }
+
+        /// <summary>Someone tried a locked door. Heard on both sides.</summary>
+        [Rpc(SendTo.ClientsAndHost)]
+        public void RattleFxRpc(int d)
+        {
+            if (Level == null || d < 0 || d >= Level.Doors.Count) return;
+            Sfx.Rattle(DoorSoundPos(d));
+            int b = Doors.Count > d ? Doors[d].Link : -1;
+            if (b >= 0 && b < Level.Doors.Count) Sfx.Rattle(DoorSoundPos(b));
         }
 
         [Rpc(SendTo.ClientsAndHost)]

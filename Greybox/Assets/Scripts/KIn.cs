@@ -16,6 +16,8 @@ namespace Knock
             KeyCode.G => Key.G, KeyCode.C => Key.C, KeyCode.X => Key.X,
             KeyCode.LeftShift => Key.LeftShift, KeyCode.Space => Key.Space,
             KeyCode.Escape => Key.Escape, KeyCode.F1 => Key.F1,
+            KeyCode.Minus => Key.Minus, KeyCode.Equals => Key.Equals,
+            KeyCode.KeypadMinus => Key.NumpadMinus, KeyCode.KeypadPlus => Key.NumpadPlus,
             _ => Key.None,
         };
 

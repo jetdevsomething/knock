@@ -63,14 +63,23 @@ public class VisualTest
         var h = House.I; var level = h.Level;
 
         Shot("01_spawn");
-        int door = level.Rooms[0].doors.First(d => h.Doors[d].Has(DoorState.Fresh) && h.Doors[d].Link >= 0);
+        int door = level.Rooms[0].doors[0];
         var frame = level.Doors[door].frame;
         LocalPlayer.I.Teleport(frame.position + frame.forward * 3f, 0);
         Face(frame.position);
         yield return Frames(3);
         Shot("02_shut_door");
 
-        h.OpenRpc(door);
+        // Open the first foyer door that isn't locked (one into the monster's room would be).
+        foreach (int d in level.Rooms[0].doors)
+        {
+            h.OpenRpc(d);
+            yield return Frames(3);
+            if (h.Doors[d].Has(DoorState.Open)) { door = d; break; }
+        }
+        frame = level.Doors[door].frame;
+        LocalPlayer.I.Teleport(frame.position + frame.forward * 3f, 0);
+        Face(frame.position);
         yield return new WaitForSeconds(1.5f);
         Shot("03_open_door_portal");
 
@@ -97,7 +106,7 @@ public class VisualTest
         Shot("06_room_" + room);
 
         var monster = Object.FindAnyObjectByType<MonsterNet>();
-        monster.Arrive(room, nm.LocalClientId);
+        monster.Pos.Value = level.Rooms[room].center; // it sees the player and comes
         yield return Frames(20);
         Face(monster.transform.position);
         yield return Frames(2);

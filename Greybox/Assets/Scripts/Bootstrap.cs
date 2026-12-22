@@ -73,21 +73,44 @@ namespace Knock
         {
             if (network != null && (network.IsClient || network.IsServer)) return;
 
-            var area = new Rect(Screen.width / 2f - 220, Screen.height / 2f - 210, 440, 420);
+            // Laid out for 720p and scaled up to the real screen.
+            float scale = K.UiScale;
+            GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1f));
+            float sw = Screen.width / scale, sh = Screen.height / scale;
+
+            var label = new GUIStyle(GUI.skin.label) { fontSize = 18, wordWrap = true };
+            var title = new GUIStyle(label) { fontSize = 34, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
+            var model = new GUIStyle(label) { fontSize = 22, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
+            model.normal.textColor = new Color(1f, 0.8f, 0.35f);
+            var field = new GUIStyle(GUI.skin.textField) { fontSize = 18 };
+            var button = new GUIStyle(GUI.skin.button) { fontSize = 20, fontStyle = FontStyle.Bold };
+
+            float aw = Mathf.Min(640, sw - 20), ah = Mathf.Min(680, sh - 20);
+            var area = new Rect(sw / 2f - aw / 2f, sh / 2f - ah / 2f, aw, ah);
             GUILayout.BeginArea(area, GUI.skin.box);
-            var title = new GUIStyle(GUI.skin.label) { fontSize = 28, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
             GUILayout.Label("KNOCK — greybox", title);
+            GUILayout.Space(4);
+
+            // Which door model this build is testing.
+            GUILayout.BeginVertical(GUI.skin.box);
+            GUILayout.Label("DOOR MODEL BEING TESTED", label);
+            GUILayout.Label(K.DoorModel, model);
+            GUILayout.Label(K.DoorModelRules, label);
+            GUILayout.EndVertical();
             GUILayout.Space(6);
-            if (!string.IsNullOrEmpty(status)) GUILayout.Label(status);
-            if (network == null) { GUILayout.EndArea(); return; }
 
-            GUILayout.Label("Host address (for Join)");
-            address = GUILayout.TextField(address);
-            GUILayout.Label("Port");
-            port = GUILayout.TextField(port);
-            GUILayout.Space(8);
+            if (!string.IsNullOrEmpty(status)) GUILayout.Label(status, label);
+            if (network == null) { GUILayout.EndArea(); GUI.matrix = Matrix4x4.identity; return; }
 
-            if (GUILayout.Button("Host a house", GUILayout.Height(38)))
+            GUILayout.BeginHorizontal();
+            GUILayout.Label("Host address (for Join)", label, GUILayout.Width(230));
+            address = GUILayout.TextField(address, field);
+            GUILayout.Label("Port", label, GUILayout.Width(50));
+            port = GUILayout.TextField(port, field, GUILayout.Width(80));
+            GUILayout.EndHorizontal();
+            GUILayout.Space(6);
+
+            if (GUILayout.Button("Host a house", button, GUILayout.Height(44)))
             {
                 if (ushort.TryParse(port, out var p))
                 {
@@ -95,7 +118,7 @@ namespace Knock
                     status = network.StartHost() ? "" : "Couldn't start hosting. Is the port in use?";
                 }
             }
-            if (GUILayout.Button("Join", GUILayout.Height(38)))
+            if (GUILayout.Button("Join", button, GUILayout.Height(44)))
             {
                 if (ushort.TryParse(port, out var p))
                 {
@@ -104,11 +127,13 @@ namespace Knock
                 }
             }
 
-            GUILayout.Space(8);
-            GUILayout.Label("Testing on one machine: open Window > Multiplayer Play Mode, add players, " +
-                            "press Play, then Host in the main window and Join in the others.\n\n" +
-                            "Playing over a network: the host shares their IP address and opens UDP port " + port + ".");
+            GUILayout.Space(6);
+            var hint = new GUIStyle(label) { fontSize = 16 };
+            GUILayout.Label("One machine: Window > Multiplayer Play Mode, add players, press Play, " +
+                            "then Host in the main window and Join in the others.\n" +
+                            "Over a network: the host shares their IP address and opens UDP port " + port + ".", hint);
             GUILayout.EndArea();
+            GUI.matrix = Matrix4x4.identity;
         }
     }
 }

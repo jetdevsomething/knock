@@ -22,7 +22,7 @@ namespace Knock
             wall = wallMat;
             baseCol = col;
             lamp = l;
-            baseIntensity = l.intensity;
+            baseIntensity = l != null ? l.intensity : 0f;
             pedestal = pedestalT;
         }
 
@@ -48,7 +48,6 @@ namespace Knock
 
         void Update()
         {
-            if (wall == null) return;
             Color target = stage switch
             {
                 0 => baseCol,
@@ -56,10 +55,10 @@ namespace Knock
                 2 => Color.Lerp(baseCol, new Color(0.35f, 0.1f, 0.08f), 0.6f),
                 _ => new Color(0.3f, 0.03f, 0.03f),
             };
-            wall.color = Color.Lerp(wall.color, target, Time.deltaTime * 0.8f);
+            if (wall != null) wall.color = Color.Lerp(wall.color, target, Time.deltaTime * 0.8f);
 
             float flicker = stage >= 2 ? (Mathf.PerlinNoise(Time.time * 8f, index * 3.1f) > 0.35f ? 1f : 0.1f) : 1f;
-            lamp.intensity = baseIntensity * flicker * (stage >= 3 ? 0.3f : 1f);
+            if (lamp != null) lamp.intensity = baseIntensity * flicker * (stage >= 3 ? 0.3f : 1f);
         }
     }
 }
