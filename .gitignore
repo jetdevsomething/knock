@@ -15,3 +15,7 @@ Greybox/[Mm]emoryCaptures/
 Greybox/[Rr]ecordings/
 .DS_Store
 Thumbs.db
+
+# Third-party Asset Store pack (licence forbids republishing): get it yourself, see CHANGES.md
+Greybox/Assets/RikhiStudio/
+Greybox/Assets/RikhiStudio.meta

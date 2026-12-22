@@ -13,7 +13,14 @@ namespace Knock
         static readonly Color LeafCol = new Color(0.36f, 0.24f, 0.16f);
         static readonly Color KnockCol = new Color(0.6f, 0.42f, 0.25f);
         float yaw, flash;
-        bool open, knocked;
+        bool open, knocked, far, hidden, closedFromFar;
+        int link = -1, closingLink = -1;
+        float closingUntil;
+        /// <summary>How long a closing door keeps showing the room behind it: as long as the leaf takes to swing shut.</summary>
+        const float CloseSwing = 0.32f;
+
+        /// <summary>The door whose room this doorway shows: the linked one while open, and briefly while it swings shut.</summary>
+        public int ViewLink => open ? link : Time.time < closingUntil ? closingLink : -1;
 
         public static DoorView Create(Transform frame, int index)
         {
@@ -57,14 +64,31 @@ namespace Knock
 
         public void Apply(DoorState s)
         {
-            open = s.Has(DoorState.Open);
+            bool nowOpen = s.Has(DoorState.Open);
+            if (open && !nowOpen)
+            {
+                // Keep showing the other room while the door swings shut.
+                closingLink = link;
+                closingUntil = Time.time + CloseSwing;
+                closedFromFar = far;
+            }
+            else if (nowOpen) closingUntil = 0f;
+            open = nowOpen;
+            if (open) link = s.Link;
             knocked = s.Has(DoorState.Knocked);
+
+            // One door per doorway: while open, only the side that opened it shows a leaf. The other side sees
+            // that leaf through the doorway, swinging shut too when it closes; then its own leaf is simply there, shut.
+            far = open && s.Has(DoorState.Far);
+            hidden = far || (!open && closedFromFar && Time.time < closingUntil);
+            if (hinge.gameObject.activeSelf == hidden) hinge.gameObject.SetActive(!hidden);
             if (chalk.activeSelf != s.Has(DoorState.Chalk)) chalk.SetActive(s.Has(DoorState.Chalk));
         }
 
         void Update()
         {
-            yaw = Mathf.MoveTowards(yaw, open ? -95f : 0f, Time.deltaTime * (open ? 220f : 320f));
+            // A hidden leaf waits shut, so it never pops back in half open.
+            yaw = hidden ? 0f : Mathf.MoveTowards(yaw, open ? -95f : 0f, Time.deltaTime * (open ? 220f : 320f));
             hinge.localRotation = Quaternion.Euler(0f, yaw, 0f);
             if (knocked)
             {

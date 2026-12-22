@@ -45,7 +45,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 0
+  GlobalObjectIdHash: 682652558
   InScenePlacedSourceGlobalObjectIdHash: 0
   m_InScenePlacedDisabledByDefault: 0
   DeferredDespawnTick: 0
@@ -83,3 +83,29 @@ MonoBehaviour:
       MinSecondsBetweenUpdates: 0
       MaxSecondsBetweenUpdates: 0
     m_InternalValue: 0
+  Target:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: 18446744073709551615
+  bodies:
+  - {fileID: 3711373630079116506, guid: c8487bddc4c2aeb47bca651dea4562d5, type: 3}
+  - {fileID: 8638332599974226446, guid: 799f3e2201f0f674fbe8ba130dcf09cd, type: 3}
+  - {fileID: 2034024754604879251, guid: 891c8e94c2f084f4e9ee9f8ae54a27c2, type: 3}
+  - {fileID: 3515218230585698846, guid: 6b204070144335a4da7b897daef80675, type: 3}
+  - {fileID: 241179702379967423, guid: 1b41f99943fd64c47814dc83c2ec06e1, type: 3}
+  - {fileID: 6548864509562792391, guid: d2efc4cdcf174af4f8e5da25eb75804f, type: 3}
+  - {fileID: 7236782422201907844, guid: 46a358f053367be468abc3acb48cfcbd, type: 3}
+  - {fileID: 7793770726175618450, guid: 96fb1b1c2156d8b42ab99bdad324ff66, type: 3}
+  - {fileID: 1447213851634941092, guid: d3637f57a77b7c54e9161c06496fd6f6, type: 3}
+  - {fileID: 1756412784622708079, guid: b2ea04cd22887684993722a36d297b66, type: 3}
+  - {fileID: 1855408908174576051, guid: b57a1c9b85342044b8c5a6054745142d, type: 3}
+  - {fileID: 7996323857643319660, guid: 8b708ff743d8e17459751ff835ae2b5b, type: 3}
+  - {fileID: 29328339240638119, guid: aef155476ee739f4a842df4d0da3b360, type: 3}
+  - {fileID: 9047458352438766996, guid: 4c856110104d49249a2133dd491675a9, type: 3}
+  turnSpeed: 1440
+  Body:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: -1

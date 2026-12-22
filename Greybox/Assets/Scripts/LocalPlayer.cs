@@ -33,9 +33,11 @@ namespace Knock
         int holdDoor = -1;
         float holdStart;
         bool closeSent;
-        float listenTime;
         int knockDoor = -1, knockCount;
         float lastTap, crankTimer;
+        int stroke;
+        float torchIntensity = 2.2f;
+        bool almostFullPlayed;
 
         const float MouseSensitivity = 2f;
 
@@ -53,9 +55,10 @@ namespace Knock
             cc.center = new Vector3(0f, 0.9f, 0f);
             cc.stepOffset = 0.3f;
 
+            // The camera sits on the prefab's Eye; the prefab's torch rides on the camera, at the same offset.
             camT = new GameObject("Player Camera").transform;
             camT.SetParent(transform, false);
-            camT.localPosition = new Vector3(0f, 1.6f, 0f);
+            camT.localPosition = owner.Eye.localPosition;
             cam = camT.gameObject.AddComponent<Camera>();
             cam.nearClipPlane = 0.03f;
             cam.farClipPlane = 60f;
@@ -65,16 +68,10 @@ namespace Knock
             camT.gameObject.AddComponent<AudioListener>();
             portals = camT.gameObject.AddComponent<PortalRenderer>();
 
-            var torchGo = new GameObject("Torch");
-            torchGo.transform.SetParent(camT, false);
-            torchGo.transform.localPosition = new Vector3(0.2f, -0.2f, 0f);
-            torch = torchGo.AddComponent<Light>();
-            torch.type = LightType.Spot;
-            torch.spotAngle = 55f;
-            torch.range = 18f;
-            torch.intensity = 2.2f;
-            torch.color = new Color(1f, 0.95f, 0.82f);
-            torch.shadows = LightShadows.Soft;
+            torch = owner.Torch;
+            torch.transform.SetParent(camT, false); // keeps its local position and rotation: its offset from the eye
+            torchIntensity = torch.intensity;
+            torch.cullingMask &= ~(1 << PlayerNet.OwnBodyLayer); // your own body doesn't block your own beam
             torch.enabled = false;
 
             gameObject.AddComponent<Hud>().Init(this);
@@ -88,6 +85,8 @@ namespace Knock
             transform.position = position;
             if (cc) cc.enabled = true;
             yaw = newYaw;
+            // Face the new way at once: otherwise this frame renders from the new room facing the old way.
+            transform.rotation = Quaternion.Euler(0f, yaw, 0f);
             prevPos = position;
             fallSpeed = 0f;
             placed = true;
@@ -117,17 +116,24 @@ namespace Knock
             bool menu = Cursor.lockState != CursorLockMode.Locked;
             if (menu && KIn.MouseLeftDown) LockCursor(true);
             if (KIn.Down(KeyCode.F1)) ShowDebug = !ShowDebug;
+            if (KIn.Down(KeyCode.Minus) || KIn.Down(KeyCode.KeypadMinus)) { Sfx.Master -= 0.1f; Hud.Push($"Volume {Sfx.Master * 100f:0}%"); }
+            if (KIn.Down(KeyCode.Equals) || KIn.Down(KeyCode.KeypadPlus)) { Sfx.Master += 0.1f; Hud.Push($"Volume {Sfx.Master * 100f:0}%"); }
 
             if (!menu) Look();
             Move(menu);
             CrossDoorways(house);
+            KeepOutOfShutDoorways(house);
             Room = house.Level.RoomAt(transform.position);
+            if (Room >= 0) lastRoom = Room;
+            // Safety net: whatever happened, never fall forever.
+            if (transform.position.y < -5f) Teleport(house.Level.Spawn(Mathf.Max(0, lastRoom), 0), yaw);
             portals.Room = Room;
             if (!menu) Interact(house);
             UpdateTorch(house);
 
             net.Pos.Value = transform.position;
             net.Yaw.Value = yaw;
+            if (Mathf.Abs(net.Pitch.Value - pitch) > 0.5f) net.Pitch.Value = pitch; // looking up and down, for your torch on other screens
             net.TorchOn.Value = TorchLit;
         }
 
@@ -154,6 +160,35 @@ namespace Knock
             cc.Move((dir * speed + Vector3.up * fallSpeed) * Time.deltaTime);
         }
 
+        int lastRoom = -1;
+
+        /// <summary>
+        /// A door shut while you stand in its doorway would push you out through the wall, off the floor.
+        /// Instead you end up just inside the room whose door it is.
+        /// </summary>
+        void KeepOutOfShutDoorways(House house)
+        {
+            var level = house.Level;
+            var pos = transform.position;
+            int room = level.RoomAt(pos);
+            if (room < 0) return;
+            // The leaf reaches 0.19 m into the room, the player is 0.35 m wide: touching the door is 0.54 m out.
+            const float inside = 0.45f, clear = 0.6f;
+            foreach (int d in level.Rooms[room].doors)
+            {
+                if (house.Doors[d].Has(DoorState.Open)) continue;
+                var frame = level.Doors[d].frame;
+                var local = frame.InverseTransformPoint(pos);
+                if (local.z >= inside || local.z < -0.8f || Mathf.Abs(local.x) > K.DoorW / 2f + 0.4f) continue;
+                var target = frame.TransformPoint(new Vector3(Mathf.Clamp(local.x, -K.DoorW / 2f, K.DoorW / 2f), local.y, clear));
+                cc.enabled = false;
+                transform.position = target;
+                cc.enabled = true;
+                prevPos = target;
+                return;
+            }
+        }
+
         /// <summary>Stepping out through an open doorway puts you just inside the room it is linked to.</summary>
         void CrossDoorways(House house)
         {
@@ -169,7 +204,7 @@ namespace Knock
                     var from = level.Doors[d].frame;
                     var before = from.InverseTransformPoint(prevPos);
                     var after = from.InverseTransformPoint(pos);
-                    if (before.z >= 0f && after.z < 0f && Mathf.Abs(after.x) < K.DoorW / 2f + 0.25f)
+                    if (before.z >= 0f && before.z < 1.5f && after.z < 0f && Mathf.Abs(after.x) < K.DoorW / 2f + 0.25f)
                     {
                         var to = level.Doors[s.Link].frame;
                         Teleport(K.MapPoint(from, to, pos), K.MapYaw(from, to, yaw));
@@ -224,21 +259,6 @@ namespace Knock
                 knockCount = 0;
             }
 
-            // R: listen at a shut door.
-            if (KIn.Held(KeyCode.R) && lookDoor >= 0 && !lookOpen)
-            {
-                if (listenTime >= 0f)
-                {
-                    listenTime += Time.deltaTime;
-                    if (listenTime >= K.ListenTime)
-                    {
-                        house.ListenRpc(lookDoor);
-                        listenTime = -1f; // wait for release
-                    }
-                }
-            }
-            else listenTime = 0f;
-
             // X: chalk mark.
             if (KIn.Down(KeyCode.X) && lookDoor >= 0) house.ChalkRpc(lookDoor);
         }
@@ -253,21 +273,35 @@ namespace Knock
 
             // Hold C to wind the torch. It's loud.
             Cranking = KIn.Held(KeyCode.C) && !dead && Cursor.lockState == CursorLockMode.Locked;
-            if (Cranking)
+            // The sound drives it: a stroke plays, and the next starts when it ends. At 90% it plays the
+            // "almost full" stroke, and the torch only reaches 100% with the "full" one. Full: nothing more to wind.
+            if (Cranking && Battery < 100f)
             {
-                Battery = Mathf.Min(100f, Battery + K.CrankRate * Time.deltaTime);
-                crankTimer += Time.deltaTime;
-                if (crankTimer > 0.6f)
+                Battery = Mathf.Min(99.5f, Battery + K.CrankRate * Time.deltaTime);
+                crankTimer -= Time.deltaTime;
+                if (crankTimer <= 0f)
                 {
-                    crankTimer = 0f;
-                    Sfx.Crank(transform.position + Vector3.up * 1.2f);
+                    var at = transform.position + Vector3.up * 1.2f;
+                    if (almostFullPlayed && Battery >= 99f)
+                    {
+                        crankTimer = Sfx.RatchetFull(at);
+                        Battery = 100f;
+                    }
+                    else if (!almostFullPlayed && Battery >= 90f)
+                    {
+                        crankTimer = Sfx.RatchetAlmostFull(at);
+                        almostFullPlayed = true;
+                    }
+                    else crankTimer = Sfx.RatchetStroke(at, stroke++);
                     house.NoiseRpc(Room);
                 }
             }
+            else if (!Cranking) crankTimer = 0f; // the next press starts with a stroke at once
+            if (Battery < 85f) almostFullPlayed = false;
 
             TorchLit = torchOn && Battery > 0f && !dead;
             torch.enabled = TorchLit;
-            if (TorchLit) torch.intensity = Battery < 15f ? (Random.value < 0.15f ? 0.3f : 1.8f) : 2.2f;
+            if (TorchLit) torch.intensity = torchIntensity * (Battery < 15f ? (Random.value < 0.15f ? 0.14f : 0.82f) : 1f);
         }
 
         /// <summary>What the HUD says about the door you're looking at.</summary>
@@ -282,11 +316,10 @@ namespace Knock
                 if (holdDoor == lookDoor) return $"Closing quietly... {Mathf.Clamp01((Time.time - holdStart) / K.SoftCloseTime) * 100f:0}%";
                 return "[Hold E] Close quietly     [G] Slam     [X] Chalk";
             }
-            if (s.JamUntil > house.Now) return "Jammed.";
-            if (listenTime > 0f) return $"Listening... {listenTime / K.ListenTime * 100f:0}%";
-            if (s.Has(DoorState.Knocked)) return "Someone is knocking.   [E] Answer     [Hold R] Listen first";
-            if (s.Has(DoorState.Fresh) && s.Link >= 0) return "[E] Open     [X] Chalk";
-            return "Locked.   [Q] Knock (tap a rhythm)     [Hold R] Listen     [X] Chalk";
+            if (s.Has(DoorState.Knocked)) return "Someone knocked on this door.   [E] Let them in     [Q] Knock back";
+            if (s.Has(DoorState.Shut)) return "SHUT from this side. It won't open until whoever shut it leaves the room.\n[Q] Knock (tap a rhythm)     [X] Chalk";
+            if (s.Has(DoorState.Locked)) return "LOCKED. Someone or something is on the other side.\n[Q] Knock (tap a rhythm)     [X] Chalk";
+            return "[E] Open     [Q] Knock     [X] Chalk";
         }
 
         void OnDestroy()

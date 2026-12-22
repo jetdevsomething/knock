@@ -1,0 +1,68 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4d5819ea8bdb3d94e997eec51553a933, type: 3}
+  m_Name: KnockSettings
+  m_EditorClassIdentifier: Knock::Knock.KnockSettings
+  rooms:
+  - {fileID: 3779752827569714424, guid: 3c3a597547e8da146b97cbd9560d4c96, type: 3}
+  - {fileID: 3779377325838310081, guid: 733fdfc8c0a733844a3c5a34036d53ba, type: 3}
+  - {fileID: 8035294347401800936, guid: e4c3b89485c6ba04ba8b16479388a4cf, type: 3}
+  - {fileID: 8317272646947874137, guid: b13b05a2402b4bb489e2b65e5a113933, type: 3}
+  - {fileID: 3367102674753312466, guid: 0fc26e72788bff547a2ffef70311796c, type: 3}
+  - {fileID: 477188231048028825, guid: 3615aa4a6eb124f408dba81e28d5cc83, type: 3}
+  - {fileID: 666409018004010207, guid: 0215790bcb5601b47a0ccbd90d153457, type: 3}
+  - {fileID: 6163412315780741286, guid: 1b490b3f983c7bb47b2ef9afa651dded, type: 3}
+  - {fileID: 6848075437804667891, guid: 4783df67f68948447a0d678ad9b2bc43, type: 3}
+  - {fileID: 1158698763918200971, guid: b0fe5451b26b22d44ae647880f135a40, type: 3}
+  - {fileID: 6018965344490959645, guid: 9911030d90f487540b5e814752469f5c, type: 3}
+  - {fileID: 3295783714241199403, guid: d9c0731a09c34b741a7e6d4b19aed290, type: 3}
+  shuffleRooms: 1
+  showRoomNumbers: 0
+  pieceCount: 3
+  decideRadius: 4
+  knockAnswerWindow: 12
+  softCloseTime: 2
+  walk: 3.5
+  sprint: 6
+  startPresence: 6
+  reunionApart: 20
+  batteryDrain: 2.2
+  crankRate: 25
+  roamEvery: {x: 15, y: 30}
+  closeBehindChance: 0.5
+  leaveOpenChance: 0.35
+  slamChance: 0.35
+  sightRange: 14
+  bargeChance: 0.6
+  bargeAfter: {x: 4, y: 8}
+  knockEvery: {x: 35, y: 60}
+  chaseSpeed: 4.6
+  doorWalkSpeed: 2.5
+  wanderSpeed: 1.2
+  windup: 1
+  giveUpAfter: 3
+  restAfterKill: 4
+  roomLightMax: 0.5
+  roomLightBias: 3
+  ambientLight: 0.3
+  lampReach: 1.4
+  lampShadows: 1
+  lampShadowStrength: 0.85
+  rotUnease: 45
+  rotWrong: 90
+  rotRot: 150
+  loudness: 0.1
+  masterVolume: 0.6
+  musicVolume: 0.75
+  musicFade: 0.5
+  chaseMusic: {fileID: 8300000, guid: 950cce2caabf6c144806c0a35e543597, type: 3}
+  soundThroughDoors: 3

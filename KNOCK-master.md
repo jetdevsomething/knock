@@ -93,7 +93,7 @@ The run splits the group early and pulls it back together at the end. Each phase
 | Decision | Careful option | Bold option | What it costs |
 | --- | --- | --- | --- |
 | Close the door behind you? | Leave it open | Shut it | Open lets the threat follow. Shut cuts off your friends. |
-| Answer a knock? | Listen and use the keyhole first | Open it now | Checking costs time. Opening blind might let the threat in. |
+| Answer a knock? | Use the keyhole first | Open it now | Checking costs time and exposes your back. Opening blind might let the threat in. |
 | Soft close or slam? | Soft close | Slam | Soft takes 2 s you might not have. A slam tells the house where you are. |
 | Keep searching this room? | Leave early | Search it all | Leaving may miss a piece. Staying lets the room rot. |
 | Turn on your torch? | Search in the dark | Light the room | Dark means you miss things. Light drains the battery and wakes the Draught. |
@@ -144,7 +144,6 @@ Cycle: door is shut → you knock → the house routes it → a player opens (ro
 | Soft close | Quiet | Breaks the link. Blind threats don't notice. About 2 s. |
 | Slam | Loud, carries | Breaks the link instantly and jams the door for about 10 s. Tells every listener where you are. |
 | Knock | Depends on material | Sends a call (rule 4). Players can tap rhythms. |
-| Listen | None | Ear to the wood: hear muffled prox chat and sounds behind it, if linked. |
 | Keyhole | None | See a slice of the other side. Slow, and your back is exposed. |
 | Wedge | Quiet | Props a door open so it never re-rolls. Few carried; some threats kick them out. |
 | Key | Click | Opens a shut door to a random room with no answer needed. Rare. |
@@ -163,15 +162,15 @@ A knock is the game's main social act: a request to be let in from someone you c
 
 | Knocker | Can knock | Can open | Tells |
 | --- | --- | --- | --- |
-| Living player | Yes, free rhythms | Yes | Answers in prox chat if you listen. Knows the group's code. |
+| Living player | Yes, free rhythms | Yes | Knows the group's code. |
 | Dead player | Yes, costs presence | No | Can't talk to the living. Knocks sound slightly hollow. Guides only by knocks and flickering lights. |
-| Threat | Yes, copies rhythms it has heard | Some types | Gets a rhythm slightly wrong under pressure. Goes quiet when you listen. |
+| Threat | Yes, copies rhythms it has heard | Some types | Gets a rhythm slightly wrong under pressure. |
 | The house | One flat knock | Yes (rule 5) | Never answers in rhythm. Honest, but gives a worse room. |
 
 Why it stays fresh:
 
 - **Players invent the language.** Groups make their own codes. Threats learn codes by hearing them, so groups must keep changing.
-- **Checking always costs something.** Listening is slow, the keyhole exposes your back, asking makes noise.
+- **Checking always costs something.** The keyhole is slow and exposes your back; asking makes noise.
 - **Dead players stay in the game.** A dead friend can save you, or doom you by accident, because their knock sounds like the threat's.
 
 Parked: a threat that replays short clips of a player's own voice. Needs a consent toggle. Not in the prototype.
@@ -184,7 +183,7 @@ Each threat attacks a different door verb. Each house runs two or three from the
 
 | Threat | Attacks | How it works | Counter | Looks wrong because |
 | --- | --- | --- | --- | --- |
-| The Caller | Knocking | Copies rhythms and knocks with them. Opens the door itself if answered. | Change the code; listen first. | Arm too long; knuckles worn to wood. |
+| The Caller | Knocking | Copies rhythms and knocks with them. Opens the door itself if answered. | Change the code; check the keyhole first. | Arm too long; knuckles worn to wood. |
 | Hush | Slamming | Blind, hunts by sound. Slams and shouts pull it to you. | Soft close; whisper. | No face texture; head turns faster than body. |
 | The Furnishing | Searching | Disguised as furniture in the room. Moves when no torch is on it. | Keep light on it; back out. | One joint that shouldn't bend. |
 | The Lodger | Staying | Appears in rooms people stay in too long. The end of room rot. | Keep moving. | Sits where you were, facing away, slightly low-poly. |
@@ -216,7 +215,7 @@ Campaign plays the houses in this order. Afterwards any house can be played on a
 
 None of these show as a meter on screen. They show in the world.
 
-**Battery and the wind-up torch.** Everyone starts with a wind-up torch. It never runs out for good, but cranking it is loud, so recharging tells Hush and the other sound hunters where you are. You need light to search but not to listen or use the keyhole, so light is what you spend to search. Upgrades come between houses: a quieter crank, a bigger battery, then a proper battery torch. Spare batteries stay rare and drain faster in rotting rooms, so the upgrade never removes the tension. When everything fails: matches and lightning.
+**Battery and the wind-up torch.** Everyone starts with a wind-up torch. It never runs out for good, but cranking it is loud, so recharging tells Hush and the other sound hunters where you are. You need light to search but not to use the keyhole, so light is what you spend to search. Upgrades come between houses: a quieter crank, a bigger battery, then a proper battery torch. Spare batteries stay rare and drain faster in rotting rooms, so the upgrade never removes the tension. When everything fails: matches and lightning.
 
 **Room rot.** A timer per room, from when someone enters until it's empty again.
 
@@ -232,7 +231,7 @@ None of these show as a meter on screen. They show in the world.
 
 Target 4 players, up to 6 supported. The door network scales by adding rooms. Solo is a full mode.
 
-- **Prox chat from day one.** Same room: clear. Through a shut door: muffled, and only if someone listens at it. Through walls: nothing. Whispering halves range and Hush can't hear it.
+- **Prox chat from day one.** Same room: clear. Through a door that was only just closed: muffled, for a few seconds after it shuts (window tuned in playtests), so you hear who you've cut off. After that, and through walls: nothing. Whispering halves range and Hush can't hear it.
 - **Walkie-talkies:** rare, house-wide voice. They crackle, drain battery, and threats hear every transmission.
 - **Death makes you a knocker.** The dead drift between rooms, see threats, talk to other dead, and help the living only through knocks and flickering lights, spending limited presence.
 - **Coming back:** assembling the relic revives the dead for the next house.
@@ -243,7 +242,7 @@ Target 4 players, up to 6 supported. The door network scales by adding rooms. So
 ## 9. Progression and replay
 
 - **Seeds:** handmade room modules; the pool, door links, threat mix and piece locations are random per run. Weekly shared seed.
-- **Tools unlock:** each cleared house adds a starting tool: stethoscope (listen further), keyhole lens (wider view), brass wedge (Doorman can't kick it), better chalk.
+- **Tools unlock:** each cleared house adds a starting tool: keyhole lens (wider view), brass wedge (Doorman can't kick it), better chalk.
 - **Lore:** journal pages, letters and door makers' marks across all houses. Every cursed building was fitted with doors by the same carpenter. His story is the long-term hook.
 - **Nightmares:** optional modifiers like no chalk, half battery, or deaf mode (prox chat face to face only). House moods (§9b) add a changing rule on top.
 - **Cosmetics:** torches, coats, knock sounds. A custom knock sound also makes you easier to recognise.
@@ -308,7 +307,7 @@ The greybox is the first playable build with no art: grey cube rooms, sphere mon
 - [ ] 12 cube rooms, each with 2–4 doors and a number on the wall
 - [ ] Door link state machine: open, shut, re-roll on close, soft close vs slam
 - [ ] Knock routing and answering (rule 4), plus the house answering after a delay (rule 5)
-- [ ] Networked play for 2–4 players, with prox chat muffled through shut doors
+- [ ] Networked play for 2–4 players, with prox chat muffled through recently closed doors
 - [ ] A sphere threat that copies knocks (the Caller)
 - [ ] Torch battery, and room rot shown as walls changing colour
 - [ ] 3 cube pickups to bring back to a fixed foyer
